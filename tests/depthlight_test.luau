@@ -1,0 +1,68 @@
+-- Затемнение с глубиной: плавность, монотонность, пределы.
+local harness = require("./harness")
+local cfg = require("../src/shared/Config/DepthLight")
+local DepthLight = require("../src/shared/DepthLight")
+
+local test = harness.test
+local BOTTOM = 640
+
+local function eachDepth(fn: (number) -> ())
+	for d = 0, BOTTOM do
+		fn(d)
+	end
+end
+
+test("depthlight: full brightness at the surface", function()
+	assert(DepthLight.at(0).brightness == 1)
+end)
+
+test("depthlight: brightness and fog never grow with depth", function()
+	local prev = DepthLight.at(0)
+	eachDepth(function(d)
+		local v = DepthLight.at(d)
+		assert(v.brightness <= prev.brightness + 1e-9, "brightness at " .. d)
+		assert(v.fogEnd <= prev.fogEnd + 1e-9, "fog at " .. d)
+		prev = v
+	end)
+end)
+
+test("depthlight: nearly black at 525, black at 640", function()
+	assert(DepthLight.at(525).brightness <= 0.05)
+	assert(DepthLight.at(640).brightness <= 0.01)
+end)
+
+test("depthlight: no jumps (<= 0.1 brightness per 5 studs)", function()
+	for d = 0, BOTTOM - 5 do
+		assert(math.abs(DepthLight.at(d).brightness - DepthLight.at(d + 5).brightness) <= 0.1, "jump at " .. d)
+	end
+end)
+
+test("depthlight: colors within 0..1", function()
+	local function ok(c)
+		for i = 1, 3 do
+			assert(c[i] >= 0 and c[i] <= 1)
+		end
+	end
+	eachDepth(function(d)
+		local v = DepthLight.at(d)
+		ok(v.ambient)
+		ok(v.fogColor)
+		ok(v.tint)
+	end)
+	for _, k in cfg.keys do
+		ok(k.ambient)
+		ok(k.fogColor)
+		ok(k.tint)
+	end
+end)
+
+test("depthlight: clamps outside the range", function()
+	local top, bot = DepthLight.at(0), DepthLight.at(BOTTOM)
+	local a, b = DepthLight.at(-50), DepthLight.at(BOTTOM + 500)
+	assert(a.brightness == top.brightness and a.fogEnd == top.fogEnd)
+	assert(b.brightness == bot.brightness and b.fogEnd == bot.fogEnd)
+end)
+
+test("depthlight: flashlight config", function()
+	assert(cfg.Flashlight.Range == 60 and type(cfg.Flashlight.Key) == "string")
+end)
