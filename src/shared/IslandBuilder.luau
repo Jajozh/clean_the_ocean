@@ -758,6 +758,8 @@ local function build(options: { showBarriers: boolean? }?)
 		end
 	end
 	workspace.Terrain:Clear()
+	-- Прозрачная вода: при 0 она непрозрачна и под водой ничего не видно (проверено в Play).
+	workspace.Terrain.WaterTransparency = 1
 
 	local island = Instance.new("Folder")
 	island.Name = "Island"
