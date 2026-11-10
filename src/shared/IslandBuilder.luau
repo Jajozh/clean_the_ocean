@@ -138,6 +138,7 @@ local function skin(part: Part, key: string)
 	local name = variantName[key]
 	if name then
 		part.MaterialVariant = name
+		part.Color = Color3.new(1, 1, 1) -- цвет детали умножается на текстуру и затемняет её
 	end
 end
 
