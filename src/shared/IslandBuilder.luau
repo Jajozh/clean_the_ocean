@@ -579,7 +579,8 @@ end
 local DecorModule = Shared:FindFirstChild("Decor")
 local Decor = if DecorModule then require(DecorModule) else nil
 local LayersModule = if Shared:FindFirstChild("Config") then Shared.Config:FindFirstChild("Layers") else nil
-local Layers = if LayersModule then require(LayersModule) else nil
+local LayersCfg = if LayersModule then require(LayersModule) else nil
+local Layers = if LayersCfg then (LayersCfg :: any).layers else nil -- массив слоёв {id, name, from, to, palette}
 local DECOR_BUDGET = 450
 
 local BONE = Color3.fromRGB(225, 220, 200)
