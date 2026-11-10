@@ -13,7 +13,7 @@ table.insert(slots, { name = "Aquarium", slotType = "Aquarium", x = 0, z = -20, 
 table.insert(slots, { name = "Recycler", slotType = "Recycler", x = -18, z = 20, sizeX = 12, sizeZ = 8 })
 
 return {
-	MaxPlayers = 6,
+	MaxPlayers = 4,
 	Cell = 4, -- размер клетки суши, студы
 	Seed = 7, -- от него зависит шум края острова, горы и пальмы
 	Hub = { x = 0, z = -60 },
@@ -23,14 +23,14 @@ return {
 		{ id = "Upgrades", x = 24, z = 0, sizeX = 16, sizeZ = 12 },
 	},
 	-- Фокус F = (Hub.x, Hub.z + R). База с углом a: центр F + R * (sin a, -cos a), перед смотрит на F.
-	Arc = { R = 220, Angles = { -60, -42, -24, 24, 42, 60 } },
+	Arc = { R = 220, Angles = { -42, -24, 24, 42 } },
 	Base = { Width = 60, Depth = 50 },
 	SpawnOffset = 15, -- спавн на столько студов перед передним краем базы
 	MaxWalkToWater = 45, -- от спавна по направлению «перед» до плавательной зоны не дальше
 	-- Остров: эллипс с неровным блочным краем, песок, высота везде 0.
-	Island = { CenterZ = -10, SemiX = 290, SemiZ = 170, Noise = 10, Thickness = 228 },
+	Island = { CenterZ = -10, SemiX = 230, SemiZ = 170, Noise = 10, Thickness = 228 },
 	-- Плавательная зона (единственная вода, куда можно): прямоугольник, вырезанный из острова с юга.
-	Swim = { HalfWidth = 140, NorthZ = 32, Length = 148 }, -- границы кратны Cell, иначе проходят через центр клетки
+	Swim = { HalfWidth = 125, NorthZ = 32, Length = 148 }, -- границы кратны Cell, иначе проходят через центр клетки
 	-- Декор-полоса: суша дальше R + Margin от F. Недоступна игроку (горы и пальмы).
 	Decor = { Margin = 45, Mountains = 10, Palms = 30 },
 	Ocean = { Depth = 220, Half = 500 }, -- квадрат воды вокруг центра острова (0, Island.CenterZ)
