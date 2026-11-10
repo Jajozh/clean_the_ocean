@@ -8,6 +8,15 @@ local Config = require(Shared.Config.Island)
 local Layout = require(Shared.Layout).new(Config)
 local Shape = require(Shared.IslandShape).new(Config, Layout)
 
+-- Морское дно (скат, столбы, корабль, водолаз) пишет другой модуль и конфиг: на старом конфиге просто пропускаем.
+local SeabedModule = Shared:FindFirstChild("Seabed")
+local Seabed = if SeabedModule then require(SeabedModule) else nil
+local Sea = (Config :: any).Sea
+local seabed = if Seabed ~= nil and Sea ~= nil then (Seabed :: any).new(Config, Layout) else nil
+-- Нижняя отметка глубокой воды/дна или nil, если морского дна нет.
+local DEEP_Y = if seabed ~= nil then -(2 + Sea.Bottom) else nil
+local DEEP_FLOOR = 20 -- толщина песка под глубокой водой
+
 local GROUND_Y = 2 -- верх песка (суша плоская); Layout считает от y = 0, всё остальное стоит на этой высоте
 local SLOT_HEIGHT = 1 -- центр слота на уровне песка, верх на 0.5 выше
 local SEABED_THICKNESS = 8
@@ -255,13 +264,15 @@ end
 local function buildLand(island: Folder)
 	local land = folder("Land", island)
 	local cell, thick = Config.Cell, Config.Island.Thickness
+	-- Суша тянется до дна ямы: вертикальный обрыв у воды.
+	local bottom = DEEP_Y
 	local runs = Shape:runs()
 	for _, r in runs do
 		local top = r.y or GROUND_Y -- старые runs без y: плоская суша
 		local part = makePart(
 			"Sand",
-			Vector3.new((r.cx1 - r.cx0 + 1) * cell, top + thick, cell),
-			CFrame.new((r.cx0 + r.cx1 + 1) / 2 * cell, (top - thick) / 2, (r.cz + 0.5) * cell),
+			Vector3.new((r.cx1 - r.cx0 + 1) * cell, if bottom then top - bottom else top + thick, cell),
+			CFrame.new((r.cx0 + r.cx1 + 1) / 2 * cell, if bottom then (top + bottom) / 2 else (top - thick) / 2, (r.cz + 0.5) * cell),
 			SAND_COLOR,
 			land
 		)
@@ -361,7 +372,7 @@ end
 local function buildBarrier(island: Folder, showBarriers: boolean)
 	local barrier = folder("Barrier", island)
 	local cell, t = Config.Cell, WALL_THICKNESS
-	local y0 = -Config.Ocean.Depth
+	local y0 = DEEP_Y or -Config.Ocean.Depth
 
 	local function wall(name: string, size: Vector3, cf: CFrame)
 		local w = makePart(name, size, cf, if showBarriers then BARRIER_DEBUG_COLOR else Color3.new(1, 1, 1), barrier)
@@ -449,6 +460,119 @@ local function buildOcean()
 		z += len
 		task.wait()
 	end
+	return ocean
+end
+
+-- Глубокая яма под Swim: песок под ней и кольцо твёрдого песка вокруг (до дна мелкого моря), потом вода.
+-- Порядок важен: сначала твёрдое, затем вода внутри ямы (FillBlock перезаписывает материал).
+local function buildDeepWater()
+	local terrain = workspace.Terrain
+	local oc = Config.Ocean
+	local s = Layout:swim()
+	local ring = Sea.Ring
+	local outerY = -oc.Depth
+	local cz0 = Config.Island.CenterZ
+	local x0, x1 = math.max(s.minX - ring, -oc.Half), math.min(s.maxX + ring, oc.Half)
+	local z1 = math.min(s.maxZ + ring, cz0 + oc.Half) -- север (минимальный Z) открыт
+	local z0 = s.minZ
+
+	local function sand(ax: number, bx: number, az: number, bz: number, ya: number, yb: number)
+		terrain:FillBlock(
+			CFrame.new((ax + bx) / 2, (ya + yb) / 2, (az + bz) / 2),
+			Vector3.new(bx - ax, yb - ya, bz - az),
+			Enum.Material.Sand
+		)
+	end
+	sand(x0, x1, z0, z1, DEEP_Y - DEEP_FLOOR, DEEP_Y) -- дно под ямой и кольцом
+	sand(x0, s.minX, z0, z1, DEEP_Y, outerY) -- кольцо: запад
+	sand(s.maxX, x1, z0, z1, DEEP_Y, outerY) -- восток
+	sand(s.minX, s.maxX, s.maxZ, z1, DEEP_Y, outerY) -- юг
+
+	local z = s.minZ
+	while z < s.maxZ do
+		local len = math.min(WATER_STRIP, s.maxZ - z)
+		terrain:FillBlock(
+			CFrame.new((s.minX + s.maxX) / 2, (WATER_TOP_Y + DEEP_Y) / 2, z + len / 2),
+			Vector3.new(s.maxX - s.minX, WATER_TOP_Y - DEEP_Y, len),
+			Enum.Material.Water
+		)
+		z += len
+		task.wait()
+	end
+end
+
+local function buildWreck(parent: Instance, w: any)
+	local model = Instance.new("Model")
+	model.Name = "Wreck"
+	local dark, light = Color3.fromRGB(80, 52, 32), Color3.fromRGB(190, 160, 120)
+	local origin = CFrame.new(w.x, w.y + 1, w.z) * CFrame.Angles(0.12, 0.5, 0.18)
+	local function put(name: string, size: Vector3, off: Vector3, color: Color3)
+		local p = makePart(name, size, origin * CFrame.new(off), color, model)
+		p.CanCollide = false
+	end
+	put("Hull1", Vector3.new(14, 4, 5), Vector3.new(0, 2, 0), dark)
+	put("Hull2", Vector3.new(14, 4, 5), Vector3.new(-1, 6, 0), light)
+	put("Hull3", Vector3.new(14, 4, 5), Vector3.new(-2, 10, 0), dark)
+	put("Mast", Vector3.new(1, 10, 1), Vector3.new(0, 17, 0), dark)
+	put("Flag", Vector3.new(4, 3, 0.5), Vector3.new(2.5, 20.5, 0), light)
+	model.Parent = parent
+end
+
+local function buildDiver(parent: Instance, d: any)
+	local model = Instance.new("Model")
+	model.Name = "Diver"
+	local suit, tank = Color3.fromRGB(40, 60, 110), Color3.fromRGB(200, 200, 205)
+	local origin = CFrame.new(d.x, d.y, d.z)
+	local function put(name: string, size: Vector3, off: Vector3, color: Color3)
+		local p = makePart(name, size, origin * CFrame.new(off), color, model)
+		p.CanCollide = false
+	end
+	put("Body", Vector3.new(2, 3, 1), Vector3.new(0, 1.5 + 1.5, 0), suit)
+	put("Legs", Vector3.new(2, 1.5, 1), Vector3.new(0, 0.75, 0), suit)
+	put("Head", Vector3.new(1.5, 1.5, 1.5), Vector3.new(0, 4.5 + 0.75 + 0.25, 0), tank)
+	put("ArmL", Vector3.new(0.7, 2.5, 0.7), Vector3.new(-1.35, 3.25, 0), suit)
+	put("ArmR", Vector3.new(0.7, 2.5, 0.7), Vector3.new(1.35, 3.25, 0), suit)
+	put("TankL", Vector3.new(0.6, 2.2, 0.6), Vector3.new(-0.5, 3.5, 1.0), tank)
+	put("TankR", Vector3.new(0.6, 2.2, 0.6), Vector3.new(0.5, 3.5, 1.0), tank)
+	model.Parent = parent
+end
+
+-- Скат, столбы, корабль, водолаз в Ocean/Seabed. Возвращает число столбов и ступеней.
+local function buildSeabed(ocean: Folder)
+	local f = folder("Seabed", ocean)
+	local slabs = (seabed :: any):slabs() or {}
+	local pillars = (seabed :: any):pillars() or {}
+	for _, sl in slabs do
+		local p = makePart(
+			"Slab",
+			Vector3.new(sl.x1 - sl.x0, sl.top - sl.bottom, sl.z1 - sl.z0),
+			CFrame.new((sl.x0 + sl.x1) / 2, (sl.top + sl.bottom) / 2, (sl.z0 + sl.z1) / 2),
+			SAND_COLOR:Lerp(Color3.fromRGB(60, 60, 70), 0.35),
+			f
+		)
+		p.Material = Enum.Material.Sand
+	end
+	local levels = #Sea.Floors
+	for _, pl in pillars do
+		local shade = (pl.level - 1) / math.max(levels - 1, 1)
+		local p = makePart(
+			"Pillar" .. pl.level,
+			Vector3.new(pl.sizeX, pl.top - pl.bottom, pl.sizeZ),
+			CFrame.new(pl.x, (pl.top + pl.bottom) / 2, pl.z),
+			Color3.fromRGB(105, 112, 128):Lerp(Color3.fromRGB(28, 34, 52), shade),
+			f
+		)
+		p.Material = Enum.Material.Slate
+	end
+	local w = (seabed :: any):wreck()
+	if w then
+		buildWreck(f, w)
+	end
+	local d = (seabed :: any):diver()
+	if d then
+		buildDiver(f, d)
+	end
+	return #pillars, #slabs
 end
 
 local function countParts(root: Instance): number
@@ -486,7 +610,12 @@ local function build(options: { showBarriers: boolean? }?)
 	buildBarrier(island, showBarriers)
 	island.Parent = workspace
 
-	buildOcean()
+	local ocean = buildOcean()
+	local pillarCount, slabCount = 0, 0
+	if seabed ~= nil then
+		buildDeepWater()
+		pillarCount, slabCount = buildSeabed(ocean)
+	end
 
 	local barriers = #island.Barrier:GetChildren()
 	local parts = countParts(island) + countParts(workspace:FindFirstChild("Ocean"))
@@ -498,6 +627,9 @@ local function build(options: { showBarriers: boolean? }?)
 		mountains = mountainCount,
 		barriers = barriers,
 		waterfall = hasWaterfall,
+		pillars = pillarCount,
+		slabs = slabCount,
+		deepWater = seabed ~= nil,
 	}
 end
 
