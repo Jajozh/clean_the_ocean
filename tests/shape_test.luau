@@ -1,5 +1,5 @@
--- Контракт формы острова v3: неровный эллипс, плавательная зона вырезана, ограда замыкает игровую часть,
--- за ней декор (горы, пальмы). Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
+-- Контракт формы острова v4: широкий боб, Swim южнее суши, пляж, прямая стена z = Decor.WallZ,
+-- за ней декор (горы, пальмы, водопад). Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local Layout = require("../src/shared/Layout")
@@ -9,9 +9,9 @@ local test = harness.test
 local layout = Layout.new(cfg)
 local shape = IslandShape.new(cfg, layout)
 local C = cfg.Cell
-local RING = cfg.Arc.R + cfg.Decor.Margin -- радиус ограды вокруг F
-
-local F = { x = cfg.Hub.x, z = cfg.Hub.z + cfg.Arc.R }
+local WALL_Z = cfg.Decor.WallZ
+local BEACH0 = cfg.Swim.NorthZ - cfg.Beach.Length -- начало пляжа
+local WATER_Y = -2
 
 local function cellOf(v: number)
 	return math.floor(v / C)
@@ -24,10 +24,6 @@ end
 local function inSwim(x: number, z: number)
 	local w = layout:swim()
 	return x >= w.minX and x <= w.maxX and z >= w.minZ and z <= w.maxZ
-end
-
-local function distF(x: number, z: number)
-	return math.sqrt((x - F.x) ^ 2 + (z - F.z) ^ 2)
 end
 
 local function landAt(x: number, z: number)
@@ -86,10 +82,10 @@ test("shape: deterministic for one seed, different for another", function()
 	assert(diff > 0, "seed does not change the outline")
 end)
 
-test("shape: ragged edge, but still an ellipse (outside the swim zone)", function()
+test("shape: ragged edge, but still an ellipse (north half; the south is the flat beach side)", function()
 	local diff, ell = 0, 0
 	eachCell(function(cx, cz)
-		if inSwim(center(cx), center(cz)) then
+		if center(cz) >= cfg.Island.CenterZ then
 			return
 		end
 		local land, inEllipse = shape:isLand(cx, cz), ellipseHas(cx, cz)
@@ -110,12 +106,41 @@ test("shape: kind is sand on land, nil on water", function()
 	end)
 end)
 
-test("shape: the swim zone is carved out of the island", function()
+test("shape: swim zone is south of the land, no overlap, adjoins the beach", function()
+	local w = layout:swim()
 	eachCell(function(cx, cz)
-		if inSwim(center(cx), center(cz)) then
-			assert(not shape:isLand(cx, cz), ("land in the swim zone at %d,%d"):format(cx, cz))
+		if shape:isLand(cx, cz) then
+			assert(center(cz) < w.minZ, ("land in or south of the swim zone at %d,%d"):format(cx, cz))
 		end
 	end)
+	assert(shape:bounds().maxZ == w.minZ, "island south edge is not the swim north edge")
+	for x = w.minX + C / 2, w.maxX - C / 2, C do
+		assert(landAt(x, w.minZ - C / 2), "gap between the beach and swim at x=" .. x)
+		assert(not landAt(x, w.minZ + C / 2))
+	end
+end)
+
+test("shape: about 440x150 studs, fits the ocean square with a margin", function()
+	local b = shape:bounds()
+	assert(b.maxX - b.minX >= 400 and b.maxX - b.minX <= 480, "width " .. (b.maxX - b.minX))
+	assert(b.maxZ - b.minZ >= 130 and b.maxZ - b.minZ <= 180, "depth " .. (b.maxZ - b.minZ))
+end)
+
+test("groundY: 2 on flat land, beach strip slopes smoothly below the water", function()
+	assert(cfg.Beach.Length == 32 and cfg.Beach.Drop >= 6)
+	for cz = cellOf(BEACH0) - 3, cellOf(BEACH0) - 1 do
+		assert(shape:groundY(0, cz) == 2, "not flat before the beach")
+	end
+	assert(shape:groundY(0, cellOf(shape:bounds().minZ)) == 2)
+	local prev = 2
+	for cz = cellOf(BEACH0), cellOf(cfg.Swim.NorthZ) - 1 do
+		local y = shape:groundY(0, cz)
+		assert(y <= prev, "beach goes up at row " .. cz)
+		assert(prev - y <= 1.5 + 1e-9, "step too big at row " .. cz)
+		prev = y
+	end
+	assert(prev < WATER_Y, "beach does not end below the water: " .. prev)
+	assert(prev >= 2 - cfg.Beach.Drop - 1e-9)
 end)
 
 test("shape: hub, base corners, spawns and hub buildings are on land", function()
@@ -171,11 +196,20 @@ test("runs: row runs cover exactly the land", function()
 	assert(covered == landCount())
 end)
 
+test("runs: carry y equal to groundY, runs never mix heights", function()
+	for _, r in shape:runs() do
+		assert(type(r.y) == "number")
+		for cx = r.cx0, r.cx1 do
+			assert(shape:groundY(cx, r.cz) == r.y, "run y differs from groundY")
+		end
+	end
+end)
+
 test("runs: merged, so far fewer parts than cells", function()
 	assert(#shape:runs() * 10 < landCount())
 end)
 
-test("barrier: cells are land and not on the player's side of anything", function()
+test("barrier: cells are land, away from spawns, none on the beach front", function()
 	local cells = shape:barrierCells()
 	assert(#cells >= 30, "too few barrier cells: " .. #cells)
 	for _, c in cells do
@@ -190,7 +224,7 @@ test("barrier: cells are land and not on the player's side of anything", functio
 	end
 end)
 
-test("barrier: playable land is sealed (8-neighbour flood from the hub)", function()
+test("barrier: playable land is sealed (8-neighbour flood from the hub), north line and foreign water", function()
 	local wall = {}
 	for _, c in shape:barrierCells() do
 		wall[c.cx .. "," .. c.cz] = true
@@ -203,7 +237,7 @@ test("barrier: playable land is sealed (8-neighbour flood from the hub)", functi
 		local cx, cz = queue[head][1], queue[head][2]
 		head += 1
 		n += 1
-		assert(distF(center(cx), center(cz)) <= RING + 2 * C, "flood escaped behind the ring wall")
+		assert(center(cz) > WALL_Z, "flood escaped north of the wall line")
 		for dx = -1, 1 do
 			for dz = -1, 1 do
 				local nx, nz = cx + dx, cz + dz
@@ -225,16 +259,18 @@ test("barrier: playable land is sealed (8-neighbour flood from the hub)", functi
 		local s = layout:spawnPosition(i)
 		assert(seen[cellOf(s.x) .. "," .. cellOf(s.z)], "spawn " .. i .. " is not reachable from the hub")
 	end
+	local w = layout:swim()
+	assert(seen[cellOf(0) .. "," .. (cellOf(w.minZ) - 1)], "beach centre is not reachable")
 	assert(n > 1000, "playable area is tiny: " .. n)
 end)
 
-test("mountains: decor behind the ring wall, on land, not overlapping", function()
+test("mountains: decor north of the wall line, on land, not overlapping", function()
 	local list = shape:mountains()
 	assert(#list >= 8, "too few mountains: " .. #list)
 	for a = 1, #list do
 		local m = list[a]
 		assert(m.base >= 24 and m.base <= 48 and m.height >= 20 and m.height <= 60, "bad mountain size")
-		assert(distF(m.x, m.z) - m.base / 2 >= RING, "mountain in front of the ring wall")
+		assert(m.z + m.base / 2 <= WALL_Z, "mountain in front of the wall line")
 		for _, sx in { -1, 0, 1 } do
 			for _, sz in { -1, 0, 1 } do
 				assert(landAt(m.x + sx * m.base / 2, m.z + sz * m.base / 2), "mountain hangs over the water")
@@ -247,13 +283,13 @@ test("mountains: decor behind the ring wall, on land, not overlapping", function
 	end
 end)
 
-test("palms: decor behind the ring wall, on land, apart from each other and from mountains", function()
+test("palms: decor north of the wall line, on land, apart from each other and from mountains", function()
 	local palms, mountains = shape:palms(), shape:mountains()
 	assert(#palms >= 20, "too few palms: " .. #palms)
 	for a = 1, #palms do
 		local p = palms[a]
 		assert(landAt(p.x, p.z), "palm in water")
-		assert(distF(p.x, p.z) >= RING + 6, "palm in front of the ring wall")
+		assert(p.z <= WALL_Z - 6, "palm in front of the wall line")
 		for b = a + 1, #palms do
 			local dx, dz = p.x - palms[b].x, p.z - palms[b].z
 			assert(dx * dx + dz * dz >= 8 * 8, "palms too close")
@@ -263,6 +299,22 @@ test("palms: decor behind the ring wall, on land, apart from each other and from
 			assert(math.sqrt(dx * dx + dz * dz) >= m.base / 2 + 3, "palm inside a mountain")
 		end
 	end
+end)
+
+test("waterfall: on one mountain, inside its base, faces south, deterministic", function()
+	local wf = shape:waterfall()
+	assert(wf.width > 0 and wf.height > 0)
+	local inside = false
+	for _, m in shape:mountains() do
+		local d = math.sqrt((wf.x - m.x) ^ 2 + (wf.z - m.z) ^ 2)
+		if d + wf.width / 2 <= m.base / 2 and wf.height <= m.height then
+			inside = true
+			assert(wf.z >= m.z, "waterfall is not on the south face")
+		end
+	end
+	assert(inside, "waterfall is not inside a mountain base")
+	local again = IslandShape.new(cfg, layout):waterfall()
+	assert(again.x == wf.x and again.z == wf.z and again.width == wf.width and again.height == wf.height)
 end)
 
 test("island and swim zone fit into the ocean square with a margin", function()
