@@ -31,7 +31,22 @@ local WALL_THICKNESS = 4
 local WATER_STRIP = 150 -- ширина полосы заливки воды по Z
 local BARRIER_HEIGHT = 40 -- стены по суше
 
-local SAND_COLOR = Color3.fromRGB(240, 170, 70)
+-- Цвета из Config.IslandStyle.colors (модуль может отсутствовать); иначе значения по умолчанию.
+local okStyle, StyleCfg = pcall(function()
+	return require(Shared.Config.IslandStyle)
+end)
+local styleColors: any = if okStyle and type(StyleCfg) == "table" then StyleCfg.colors else nil
+local function styleColor(key: string, r: number, g: number, b: number): Color3
+	local c = if styleColors ~= nil then styleColors[key] else nil
+	if typeof(c) == "Color3" then
+		return c
+	elseif type(c) == "table" and (c.r or c[1]) then
+		return Color3.fromRGB(c.r or c[1], c.g or c[2], c.b or c[3])
+	end
+	return Color3.fromRGB(r, g, b)
+end
+
+local SAND_COLOR = styleColor("sand", 240, 170, 70)
 local FLOOR_COLOR = Color3.fromRGB(124, 92, 70)
 local BARRIER_DEBUG_COLOR = Color3.fromRGB(255, 40, 40)
 local POST_COLOR = Color3.fromRGB(150, 110, 70)
@@ -43,13 +58,16 @@ local STRIPE_GREEN = Color3.fromRGB(60, 180, 80)
 
 local WATERFALL_COLOR = Color3.fromRGB(90, 160, 230)
 local CLIFF_BUDGET = 600
-local DIRT_COLOR = Color3.fromRGB(135, 72, 30)
-local GRASS_COLOR = Color3.fromRGB(140, 200, 40)
-local TRUNK_COLOR = Color3.fromRGB(200, 90, 20)
-local LEAF_COLORS = { Color3.fromRGB(235, 245, 60), Color3.fromRGB(200, 225, 40) }
+local DIRT_COLOR = styleColor("dirt", 135, 72, 30)
+local GRASS_COLOR = styleColor("grass", 140, 200, 40)
+local TRUNK_COLOR = styleColor("trunk", 200, 90, 20)
+local LEAF_COLORS = { styleColor("leaf", 235, 245, 60), styleColor("leafDark", 200, 225, 40) }
+local WATER_COLOR = styleColor("water", 30, 190, 225)
+local PALM_BUDGET = 14 -- ~76 Part-ов на пальму
+local COCONUT_COLOR = Color3.fromRGB(110, 70, 40)
 local TUFT_COLORS = { Color3.fromRGB(90, 160, 35), Color3.fromRGB(170, 215, 60) }
 local STAIR_COLOR = Color3.fromRGB(150, 140, 125)
-local PATCH_COLOR = Color3.fromRGB(205, 150, 95)
+local PATCH_COLOR = styleColor("sandDark", 205, 150, 95)
 local TUFT_BUDGET = 120
 local FALL_COLOR = Color3.fromRGB(120, 220, 255)
 
@@ -80,6 +98,48 @@ local SLOT_LABELS = {
 local BUILDING_LABELS = { Shop = "Магазин", Upgrades = "Апгрейды" }
 
 local NUMBERED = { Showcase = true, ShowcaseButton = true }
+
+-- MaterialVariant для суши/обрывов из Config.IslandTextures (может отсутствовать или быть пустым). Возвращает, применились ли.
+local VARIANTS = {
+	{ key = "grass", name = "IslandGrass", base = Enum.Material.Grass },
+	{ key = "dirt", name = "IslandDirt", base = Enum.Material.Plastic },
+	{ key = "sand", name = "IslandSand", base = Enum.Material.Sand },
+}
+local variantName: { [string]: string } = {}
+
+local function applyMaterials(): boolean
+	variantName = {}
+	local ok, tex = pcall(function()
+		return require(Shared.Config.IslandTextures)
+	end)
+	local ms = game:GetService("MaterialService")
+	for _, v in VARIANTS do
+		for _, old in ms:GetChildren() do
+			if old:IsA("MaterialVariant") and old.Name == v.name then
+				old:Destroy()
+			end
+		end
+		local id = if ok and type(tex) == "table" then tex[v.key] else nil
+		if type(id) == "string" and id ~= "" then
+			local mv = Instance.new("MaterialVariant")
+			mv.Name = v.name
+			mv.BaseMaterial = v.base
+			mv.ColorMap = id
+			mv.StudsPerTile = 4
+			mv.Parent = ms
+			variantName[v.key] = v.name
+		end
+	end
+	return next(variantName) ~= nil
+end
+
+-- Вариант вешаем только если он создан; без текстур деталь остаётся просто цветной.
+local function skin(part: Part, key: string)
+	local name = variantName[key]
+	if name then
+		part.MaterialVariant = name
+	end
+end
 
 local function makePart(name: string, size: Vector3, cf: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -287,6 +347,7 @@ local function buildLand(island: Folder)
 			land
 		)
 		part.Material = if grass then Enum.Material.Grass else Enum.Material.Sand
+		skin(part, if grass then "grass" else "sand")
 		part.TopSurface = Enum.SurfaceType.Studs
 	end
 	return #runs
@@ -313,8 +374,10 @@ local function buildCliffs(island: Folder): number
 		local x, z = (c.cx0 + c.cx1 + 1) / 2 * cell, (c.cz + 0.5) * cell
 		local dirt = makePart("Cliff", Vector3.new(w, c.h - 1, cell), CFrame.new(x, GROUND_Y + (c.h - 1) / 2, z), DIRT_COLOR, f)
 		dirt.Material = Enum.Material.Plastic
+		skin(dirt, "dirt")
 		local grass = makePart("CliffGrass", Vector3.new(w, 1, cell), CFrame.new(x, GROUND_Y + c.h - 0.5, z), GRASS_COLOR, f)
 		grass.Material = Enum.Material.Grass
+		skin(grass, "grass")
 		for _, p in { dirt, grass } do
 			p.CanCollide = true
 			p.CanQuery = false
@@ -350,38 +413,46 @@ local function buildWaterfalls(island: Folder): number
 	return #list
 end
 
--- Пальмы v6: ствол из 3 сегментов с изгибом на lean, крона звездой из 9 листьев по 5 блоков по дуге вниз.
+-- Пальмы v7: ствол из 4 сегментов 2.4 с изгибом на lean, крона-звезда из 10 листьев по 7 блоков 2x1x2, 2 кокоса.
+-- Part-ов на пальму: 4 + 70 + 2 = 76; строим не больше PALM_BUDGET пальм.
 local function buildPalms(island: Folder): number
 	local palms = folder("Palms", island)
 	local list = (cliff :: any):palms() or {}
-	for i, p in list do
+	local n = math.min(#list, PALM_BUDGET)
+	if #list > n then
+		warn(("IslandBuilder: %d palms, building first %d"):format(#list, n))
+	end
+	for i = 1, n do
+		local p = list[i]
 		local model = Instance.new("Model")
 		model.Name = "Palm" .. i
 		local function put(name: string, size: Vector3, cf: CFrame, color: Color3)
 			decor(makePart(name, size, cf, color, model))
 		end
-		local segH = p.height / 3
+		local segH = p.height / 4
 		local dir = i * 1.3
-		local dx, dz = p.lean * math.cos(dir) / 3, p.lean * math.sin(dir) / 3
+		local dx, dz = p.lean * math.cos(dir) / 4, p.lean * math.sin(dir) / 4
 		local cx, cy, cz = p.x, p.y, p.z
-		for k = 1, 3 do
+		for k = 1, 4 do
 			-- Каждый следующий сегмент смещён сильнее: изгиб.
-			local ox, oz = dx * k, dz * k
-			put("Trunk", Vector3.new(2, segH, 2), CFrame.new(cx, cy + segH / 2, cz), TRUNK_COLOR)
-			cx, cy, cz = cx + ox, cy + segH, cz + oz
+			put("Trunk", Vector3.new(2.4, segH, 2.4), CFrame.new(cx, cy + segH / 2, cz), TRUNK_COLOR)
+			cx, cy, cz = cx + dx * k, cy + segH, cz + dz * k
 		end
-		for k = 0, 8 do
-			local a = k * 2 * math.pi / 9 + i
+		for k = 0, 9 do
+			local a = k * 2 * math.pi / 10 + i
 			local cf = CFrame.new(cx, cy, cz) * CFrame.Angles(0, a, 0)
-			for j = 1, 5 do
-				-- Блок j сдвинут наружу и опущен по параболе, наклон растёт к концу листа.
-				local out, drop = 1.6 + (j - 1) * 1.8, (j - 1) ^ 2 * 0.22
-				put("Leaf", Vector3.new(2, 1, 2), cf * CFrame.new(out, -drop, 0) * CFrame.Angles(0, 0, -0.12 * (j - 1)), LEAF_COLORS[(k + j) % 2 + 1])
+			for j = 1, 7 do
+				-- Блок j сдвинут наружу (до ~12 студов) и опущен по параболе, наклон растёт к концу листа.
+				local out, drop = 1.8 + (j - 1) * 1.7, (j - 1) ^ 2 * 0.2
+				put("Leaf", Vector3.new(2, 1, 2), cf * CFrame.new(out, -drop, 0) * CFrame.Angles(0, 0, -0.1 * (j - 1)), LEAF_COLORS[(k + j) % 2 + 1])
 			end
+		end
+		for k = 0, 1 do
+			put("Coconut", Vector3.new(1.4, 1.4, 1.4), CFrame.new(cx + (k - 0.5) * 1.8, cy - 1.6, cz + (k - 0.5) * 0.8), COCONUT_COLOR)
 		end
 		model.Parent = palms
 	end
-	return #list
+	return n
 end
 
 local function buildTufts(island: Folder): number
@@ -458,6 +529,7 @@ local function buildSandPatches(island: Folder): number
 			local top = (r.y or GROUND_Y) + 0.1
 			local p = makePart("SandPatch", Vector3.new(sx, 0.2, sz), CFrame.new(x, top, z), PATCH_COLOR, f)
 			p.Material = Enum.Material.Sand
+			skin(p, "sand")
 			decor(p)
 		end
 	end
@@ -466,7 +538,7 @@ end
 
 local function applyWaterAndLight()
 	local t = workspace.Terrain
-	t.WaterColor = Color3.fromRGB(30, 190, 225)
+	t.WaterColor = WATER_COLOR
 	t.WaterReflectance = 0.3
 	t.WaterWaveSize = 0.3
 	local l = game:GetService("Lighting")
@@ -863,8 +935,9 @@ local function build(options: { showBarriers: boolean? }?)
 		end
 	end
 	workspace.Terrain:Clear()
-	-- Прозрачная вода: при 0 она непрозрачна и под водой ничего не видно (проверено в Play).
-	workspace.Terrain.WaterTransparency = 1
+	-- Полупрозрачная вода: при 0.6 вид сверху чистый (проверено в Studio).
+	workspace.Terrain.WaterTransparency = 0.6
+	local textured = applyMaterials()
 
 	local island = Instance.new("Folder")
 	island.Name = "Island"
@@ -910,6 +983,7 @@ local function build(options: { showBarriers: boolean? }?)
 		pillars = pillarCount,
 		slabs = slabCount,
 		deepWater = seabed ~= nil,
+		textured = textured,
 		decor = decorCount,
 	}
 end
