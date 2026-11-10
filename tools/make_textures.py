@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Seamless 64x64 pixel-art tiles (grass, dirt, sand) as PNG. Stdlib only. Usage: make_textures.py [outdir]"""
+"""Beveled voxel-block 32x32 tiles (one block each, tile seamlessly) (grass, dirt, sand) as PNG. Stdlib only. Usage: make_textures.py [outdir]"""
 import os, random, struct, sys, zlib
 
-N = 64
+N = 32  # one voxel block per tile
 
 
 def png(path, px):
@@ -15,14 +15,38 @@ def png(path, px):
     open(path, "wb").write(data)
 
 
-def blank(c):
-    return [[c] * N for _ in range(N)]
-
-
-def fill(px, x, y, w, h, c):
-    for j in range(h):
-        for i in range(w):
-            px[(y + j) % N][(x + i) % N] = c  # modulo 64: edges match
+def block(base, light, dark, bump=None, speckle=0.0, rng=None):
+    """One beveled block filling the whole tile: light top/left edge, dark bottom/right edge (2px), optional 12x12 raised square."""
+    px = [[base] * N for _ in range(N)]
+    if rng and speckle:
+        for y in range(2, N - 2, 2):
+            for x in range(2, N - 2, 2):
+                if rng.random() < speckle:
+                    c = shade(base, rng.choice((-14, 12)))
+                    for j in range(2):
+                        for i in range(2):
+                            px[y + j][x + i] = c
+    for k in range(2):
+        for i in range(N):
+            px[k][i] = light
+            px[i][k] = light
+    for k in range(N - 2, N):
+        for i in range(N):
+            px[k][i] = dark
+            px[i][k] = dark
+    if bump:
+        o = (N - 12) // 2
+        for y in range(o, o + 12):
+            for x in range(o, o + 12):
+                px[y][x] = bump
+        for k in range(2):  # shadow right/bottom
+            for i in range(o + 1, o + 14):
+                px[o + 12 + k][i] = dark
+                px[i][o + 12 + k] = dark
+        for i in range(o, o + 12):  # highlight top/left
+            px[o][i] = light
+            px[i][o] = light
+    return px
 
 
 def shade(c, d):
@@ -30,40 +54,20 @@ def shade(c, d):
 
 
 def grass(rng):
-    px = blank((140, 200, 40))
-    for by in range(0, N, 4):
-        for bx in range(0, N, 4):
-            r = rng.random()
-            if r < 0.18:
-                fill(px, bx, by, 4, 4, (170, 215, 60))
-            elif r < 0.35:
-                fill(px, bx, by, 4, 4, (100, 165, 35))
-    return px
+    return block((140, 200, 40), (175, 230, 70), (95, 150, 25), (160, 215, 55))
 
 
 def dirt(rng):
-    base = (135, 72, 30)
-    px = blank(base)
-    for by in range(0, N, 4):
-        for bx in range(0, N, 4):
-            fill(px, bx, by, 4, 4, shade(base, rng.choice((-12, -6, 0, 0, 6, 12))))
-    for y in range(0, N, 16):  # horizontal strata
-        fill(px, 0, y, N, 1, shade(base, -35))
-        fill(px, 0, y + 1, N, 1, shade(base, 10))
-    return px
+    return block((150, 75, 30), (180, 100, 50), (100, 48, 18), (165, 88, 40))
 
 
 def sand(rng):
-    px = blank((240, 170, 70))
-    for by in range(0, N, 2):
-        for bx in range(0, N, 2):
-            r = rng.random()
-            if r < 0.12:
-                fill(px, bx, by, 2, 2, (250, 190, 95))
-            elif r < 0.24:
-                fill(px, bx, by, 2, 2, (222, 152, 58))
-    for _ in range(6):
-        fill(px, rng.randrange(0, N, 4), rng.randrange(0, N, 4), 4, 4, (205, 150, 95))
+    px = block((240, 170, 70), (255, 195, 100), (200, 135, 50), None, 0.25, rng)
+    for _ in range(3):  # rare dark-sand patches (4x4)
+        x, y = rng.randrange(4, N - 8, 2), rng.randrange(4, N - 8, 2)
+        for j in range(4):
+            for i in range(4):
+                px[y + j][x + i] = (205, 150, 95)
     return px
 
 

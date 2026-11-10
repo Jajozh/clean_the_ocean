@@ -1,6 +1,6 @@
 -- Загружено tools/make_textures.py через MCP upload_image (приватные ассеты аккаунта пользователя).
 return {
-	grass = "rbxassetid://97164838036759",
-	dirt = "rbxassetid://139408080474718",
-	sand = "rbxassetid://131403228959181",
+	grass = "rbxassetid://132038777806627",
+	dirt = "rbxassetid://121196236560213",
+	sand = "rbxassetid://130841158157434",
 }

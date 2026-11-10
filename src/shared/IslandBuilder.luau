@@ -125,7 +125,7 @@ local function applyMaterials(): boolean
 			mv.Name = v.name
 			mv.BaseMaterial = v.base
 			mv.ColorMap = id
-			mv.StudsPerTile = 8
+			mv.StudsPerTile = 4
 			mv.Parent = ms
 			variantName[v.key] = v.name
 		end
