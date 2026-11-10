@@ -9,7 +9,6 @@ local Layout = require(Shared.Layout).new(Config)
 local Shape = require(Shared.IslandShape).new(Config, Layout)
 
 local GROUND_Y = 2 -- верх песка (суша плоская); Layout считает от y = 0, всё остальное стоит на этой высоте
-local FLOOR_TOP_Y = GROUND_Y + 0.2 -- выше песка, иначе поверхности мерцают (z-fighting)
 local SLOT_HEIGHT = 1 -- центр слота на уровне песка, верх на 0.5 выше
 local SEABED_THICKNESS = 8
 local WATER_TOP_Y = -2
@@ -33,6 +32,18 @@ local PLATE_COLOR = Color3.fromRGB(170, 170, 170)
 local ROOF_COLOR = Color3.fromRGB(245, 245, 245)
 local STRIPE_RED = Color3.fromRGB(210, 50, 50)
 local STRIPE_GREEN = Color3.fromRGB(60, 180, 80)
+
+local WATERFALL_COLOR = Color3.fromRGB(90, 160, 230)
+
+-- Верх суши в мировой точке: Shape:groundY по клетке, если контракт v4 его даёт, иначе плоский GROUND_Y.
+local function groundAt(x: number, z: number): number
+	local fn = (Shape :: any).groundY
+	if fn == nil then
+		return GROUND_Y
+	end
+	local cell = Config.Cell
+	return fn(Shape, math.floor(x / cell), math.floor(z / cell)) or GROUND_Y
+end
 
 local SLOT_COLORS = {
 	Showcase = Color3.fromRGB(150, 210, 255),
@@ -122,10 +133,11 @@ local function buildBases(island: Folder)
 		local rot = CFrame.Angles(0, Layout:baseYaw(i), 0)
 
 		local bp = Layout:basePosition(i)
+		local floorTop = groundAt(bp.x, bp.z) + 0.2
 		makePart(
 			"Floor",
 			Vector3.new(Config.Base.Width, 1, Config.Base.Depth),
-			CFrame.new(bp.x, FLOOR_TOP_Y - 0.5, bp.z) * rot,
+			CFrame.new(bp.x, floorTop - 0.5, bp.z) * rot,
 			FLOOR_COLOR,
 			model
 		)
@@ -136,7 +148,7 @@ local function buildBases(island: Folder)
 			local part = makePart(
 				slot.name,
 				Vector3.new(slot.sizeX, SLOT_HEIGHT, slot.sizeZ),
-				CFrame.new(wp.x, wp.y + GROUND_Y, wp.z) * rot,
+				CFrame.new(wp.x, wp.y + groundAt(wp.x, wp.z), wp.z) * rot,
 				SLOT_COLORS[slot.slotType],
 				model
 			)
@@ -160,7 +172,7 @@ local function buildHub(island: Folder)
 		local model = Instance.new("Model")
 		model.Name = b.id
 		model:SetAttribute("BuildingId", b.id)
-		local base = GROUND_Y -- верх земли под зданием
+		local base = groundAt(b.x, b.z) -- верх земли под зданием
 		local front = b.z + b.sizeZ / 2
 
 		makePart("Plate", Vector3.new(b.sizeX, 1, b.sizeZ), CFrame.new(b.x, base + 0.5, b.z), PLATE_COLOR, model)
@@ -225,7 +237,7 @@ local function buildSpawns(island: Folder)
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Name = "Spawn" .. i
 		spawn.Size = Vector3.new(6, 1, 6)
-		spawn.CFrame = CFrame.new(sp.x, sp.y + GROUND_Y + 0.5, sp.z) * CFrame.Angles(0, Layout:baseYaw(i), 0)
+		spawn.CFrame = CFrame.new(sp.x, sp.y + groundAt(sp.x, sp.z) + 0.5, sp.z) * CFrame.Angles(0, Layout:baseYaw(i), 0)
 		spawn.Neutral = true
 		spawn.Anchored = true
 		spawn.TopSurface = Enum.SurfaceType.Smooth
@@ -245,10 +257,11 @@ local function buildLand(island: Folder)
 	local cell, thick = Config.Cell, Config.Island.Thickness
 	local runs = Shape:runs()
 	for _, r in runs do
+		local top = r.y or GROUND_Y -- старые runs без y: плоская суша
 		local part = makePart(
 			"Sand",
-			Vector3.new((r.cx1 - r.cx0 + 1) * cell, GROUND_Y + thick, cell),
-			CFrame.new((r.cx0 + r.cx1 + 1) / 2 * cell, (GROUND_Y - thick) / 2, (r.cz + 0.5) * cell),
+			Vector3.new((r.cx1 - r.cx0 + 1) * cell, top + thick, cell),
+			CFrame.new((r.cx0 + r.cx1 + 1) / 2 * cell, (top - thick) / 2, (r.cz + 0.5) * cell),
 			SAND_COLOR,
 			land
 		)
@@ -265,7 +278,7 @@ end
 
 local function buildMountains(island: Folder)
 	local folderM = folder("Mountains", island)
-	local list = Shape:mountains()
+	local list = Shape:mountains() or {}
 	for i, m in list do
 		local tiers = if m.height < 20 then 3 elseif m.height < 40 then 4 else 5
 		local tierH = m.height / tiers
@@ -297,13 +310,13 @@ end
 
 local function buildPalms(island: Folder)
 	local palms = folder("Palms", island)
-	local list = Shape:palms()
+	local list = Shape:palms() or {}
 	for i, p in list do
 		local blocks = 3 + i % 2
 		local scale = 1 + (i % 4) * 0.1
 		local model = Instance.new("Model")
 		model.Name = "Palm" .. i
-		local origin = CFrame.new(p.x, GROUND_Y, p.z)
+		local origin = CFrame.new(p.x, groundAt(p.x, p.z), p.z)
 		local function put(name: string, size: Vector3, off: Vector3, color: Color3)
 			decor(makePart(name, size, origin * CFrame.new(off), color, model))
 		end
@@ -324,6 +337,27 @@ local function buildPalms(island: Folder)
 	return #list
 end
 
+-- Бутафорский водопад на горе: столб синих блоков вершина-подножие и пятно воды у подножия.
+local function buildWaterfall(island: Folder): boolean
+	local fn = (Shape :: any).waterfall
+	local wf = if fn then fn(Shape) else nil
+	if wf == nil then
+		return false
+	end
+	local model = Instance.new("Model")
+	model.Name = "Waterfall"
+	local base = groundAt(wf.x, wf.z)
+	local function blue(part: Part)
+		part.Material = Enum.Material.Neon
+		part.Transparency = 0.35
+		decor(part)
+	end
+	blue(makePart("Fall", Vector3.new(wf.width, wf.height, 2), CFrame.new(wf.x, base + wf.height / 2, wf.z), WATERFALL_COLOR, model))
+	blue(makePart("Pool", Vector3.new(wf.width, 1, wf.width), CFrame.new(wf.x, base + 0.5, wf.z), WATERFALL_COLOR, model))
+	model.Parent = island
+	return true
+end
+
 local function buildBarrier(island: Folder, showBarriers: boolean)
 	local barrier = folder("Barrier", island)
 	local cell, t = Config.Cell, WALL_THICKNESS
@@ -339,7 +373,7 @@ local function buildBarrier(island: Folder, showBarriers: boolean)
 
 	-- Стены по клеткам: соседние клетки одной строки склеиваем в один Part.
 	local rows: { [number]: { number } } = {}
-	for _, c in Shape:barrierCells() do
+	for _, c in Shape:barrierCells() or {} do
 		rows[c.cz] = rows[c.cz] or {}
 		table.insert(rows[c.cz], c.cx)
 	end
@@ -448,6 +482,7 @@ local function build(options: { showBarriers: boolean? }?)
 	buildSpawns(island)
 	local mountainCount = buildMountains(island)
 	local palmCount = buildPalms(island)
+	local hasWaterfall = buildWaterfall(island)
 	buildBarrier(island, showBarriers)
 	island.Parent = workspace
 
@@ -462,6 +497,7 @@ local function build(options: { showBarriers: boolean? }?)
 		palms = palmCount,
 		mountains = mountainCount,
 		barriers = barriers,
+		waterfall = hasWaterfall,
 	}
 end
 
