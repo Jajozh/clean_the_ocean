@@ -1,4 +1,4 @@
--- Контракт раскладки v3: базы по дуге лицом к фокусу F в плавательной зоне. Layout не использует Roblox API.
+-- Контракт раскладки v4: ряд баз пологой дугой лицом к югу, Swim южнее суши. Layout не использует Roblox API.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local Layout = require("../src/shared/Layout")
@@ -91,7 +91,7 @@ test("bases: index out of range is rejected", function()
 	assert(not pcall(layout.basePosition, layout, cfg.MaxPlayers + 1))
 end)
 
-test("bases: front is a unit vector pointing at F", function()
+test("bases: front is a unit vector pointing at F (focus is the turning point of the bases)", function()
 	local f = focus()
 	for i = 1, cfg.MaxPlayers do
 		local p, fr = layout:basePosition(i), layout:baseFront(i)
@@ -138,11 +138,38 @@ test("hub: Shop and Upgrades sit between the two middle bases and do not overlap
 	end
 end)
 
-test("swim: rectangle from the config, F is inside it", function()
-	local w, f = layout:swim(), focus()
+test("swim: rectangle from the config, multiples of Cell, wider than the base row", function()
+	local w = layout:swim()
 	assert(w.minX == -cfg.Swim.HalfWidth and w.maxX == cfg.Swim.HalfWidth)
 	assert(w.minZ == cfg.Swim.NorthZ and w.maxZ == cfg.Swim.NorthZ + cfg.Swim.Length)
-	assert(inSwim(f.x, f.z), "F is not in the swim zone")
+	for _, v in { w.minX, w.maxX, w.minZ, w.maxZ } do
+		assert(v % cfg.Cell == 0, "swim edge is not a multiple of Cell")
+	end
+	assert(w.maxZ - w.minZ >= 140 and w.maxZ - w.minZ <= 160)
+	local r1, r4 = layout:basePosition(1), layout:basePosition(cfg.MaxPlayers)
+	assert(w.minX < r1.x - cfg.Base.Width / 2 and w.maxX > r4.x + cfg.Base.Width / 2, "swim is not wider than the row")
+end)
+
+test("swim: south of every base and spawn", function()
+	local w = layout:swim()
+	for i = 1, cfg.MaxPlayers do
+		local s = layout:spawnPosition(i)
+		assert(s.z < w.minZ, "spawn " .. i .. " is not north of the swim zone")
+	end
+end)
+
+test("row: 4 bases left to right, flat arc, ~300 studs, hub between the middle ones", function()
+	for i = 1, cfg.MaxPlayers - 1 do
+		assert(layout:basePosition(i).x < layout:basePosition(i + 1).x, "bases are not ordered left to right")
+	end
+	local first, last = layout:basePosition(1), layout:basePosition(cfg.MaxPlayers)
+	local len = last.x - first.x + cfg.Base.Width
+	assert(len >= 270 and len <= 330, "row length " .. len)
+	for i = 1, cfg.MaxPlayers do
+		local f = layout:baseFront(i)
+		assert(f.z > 0.98, "base " .. i .. " does not face south")
+	end
+	assert(math.abs(first.z - layout:basePosition(2).z) > 1, "row is a straight line, not an arc")
 end)
 
 test("swim: no base corner, spawn or hub building is in the water", function()
@@ -163,7 +190,7 @@ test("swim: no base corner, spawn or hub building is in the water", function()
 	end
 end)
 
-test("swim: from every spawn, walking forward reaches the water soon", function()
+test("swim: from every spawn, walking forward reaches the water in 3..MaxWalkToWater studs", function()
 	for i = 1, cfg.MaxPlayers do
 		local s, fr = layout:spawnPosition(i), layout:baseFront(i)
 		local d = 0
@@ -243,7 +270,7 @@ test("spawn: in front of the base, SpawnOffset past its front edge", function()
 end)
 
 test("ocean: deep enough and wide enough", function()
-	assert(cfg.Ocean.Depth > 0 and cfg.Ocean.Half > cfg.Island.SemiX)
+	assert(cfg.Ocean.Depth > 0 and cfg.Ocean.Half >= cfg.Island.SemiX + 100)
 end)
 
 return true

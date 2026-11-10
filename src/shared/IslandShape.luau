@@ -1,10 +1,11 @@
--- Чистая форма острова v3: эллипс с неровным краем, плавательная зона вырезана, ограда, горы и пальмы.
+-- Чистая форма острова v4: боб (эллипс с неровным севером, плоский юг до Swim), пляж, стена по линии, горы, пальмы, водопад.
 -- Без Roblox API и без random: всё считается от cfg.Seed.
 local IslandShape = {}
 IslandShape.__index = IslandShape
 
 local LO, HI = -100, 99 -- диапазон индексов клеток (хватает с запасом)
 local W = HI - LO + 1
+local GROUND_Y = 2
 
 -- Детерминированное число 0..1 от целого n.
 local function hash(seed: number, n: number)
@@ -19,21 +20,21 @@ end
 function IslandShape.new(cfg, layout)
 	local self = setmetatable({}, IslandShape)
 	local C, seed, isl = cfg.Cell, cfg.Seed, cfg.Island
-	local swim, F = layout:swim(), layout:focus()
+	local swim = layout:swim()
 	local ph = {}
 	for k = 1, 4 do
 		ph[k] = hash(seed, k) * 2 * math.pi
 	end
 	local freq, amp = { 3, 5, 8, 13 }, { 0.4, 0.3, 0.2, 0.1 }
 
-	local function inSwim(x: number, z: number)
-		return x >= swim.minX and x <= swim.maxX and z >= swim.minZ and z <= swim.maxZ
-	end
-
-	-- Суша по центру клетки: эллипс, радиус которого смещён шумом по углу (до Island.Noise студов).
+	-- Суша по центру клетки: эллипс, радиус которого смещён шумом по углу (до Island.Noise студов),
+	-- плюс прямоугольник во всю ширину Swim до его северной кромки; южнее неё суши нет.
 	local function isLandAt(x: number, z: number)
-		if inSwim(x, z) then
+		if z >= swim.minZ then
 			return false
+		end
+		if math.abs(x) <= swim.maxX and z >= isl.CenterZ then
+			return true
 		end
 		local u, v = x / isl.SemiX, (z - isl.CenterZ) / isl.SemiZ
 		local t = math.atan2(v, u)
@@ -59,7 +60,7 @@ function IslandShape.new(cfg, layout)
 	end
 
 	self.cfg, self.layout, self.C, self._seed = cfg, layout, C, seed
-	self._land, self._list, self._swim, self._focus = land, list, swim, F
+	self._land, self._list, self._swim = land, list, swim
 	self._bounds = { minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ }
 	return self
 end
@@ -87,10 +88,11 @@ function IslandShape:runs()
 	local runs, cur = {}, nil
 	for _, c in self._list do
 		local cx, cz = c[1], c[2]
-		if cur and cur.cz == cz and cur.cx1 + 1 == cx then
+		local y = self:groundY(cx, cz)
+		if cur and cur.cz == cz and cur.cx1 + 1 == cx and cur.y == y then
 			cur.cx1 = cx
 		else
-			cur = { cz = cz, cx0 = cx, cx1 = cx }
+			cur = { cz = cz, cx0 = cx, cx1 = cx, y = y }
 			table.insert(runs, cur)
 		end
 	end
@@ -98,23 +100,25 @@ function IslandShape:runs()
 	return runs
 end
 
-function IslandShape:_dist(x: number, z: number)
-	return math.sqrt((x - self._focus.x) ^ 2 + (z - self._focus.z) ^ 2)
+-- Верх суши: 2 на ровной суше, в полосе пляжа плавно вниз до 2 - Drop (зависит только от строки).
+function IslandShape:groundY(cx: number, cz: number)
+	local beach, start = self.cfg.Beach, self._swim.minZ - self.cfg.Beach.Length
+	local t = math.clamp(((cz + 0.5) * self.C - start) / beach.Length, 0, 1)
+	return GROUND_Y - beach.Drop * t
 end
 
--- Ограда: кольцо в 3 клетки вдоль RING и кромка внутри диска у воды, не относящейся к Swim.
+-- Невидимая стена: ряд клеток по линии z = Decor.WallZ и клетки у чужой воды (не Swim) южнее неё.
 function IslandShape:barrierCells()
 	if self._barrier then
 		return self._barrier
 	end
 	local C, s = self.C, self._swim
-	local ring = self.cfg.Arc.R + self.cfg.Decor.Margin
+	local wallRow = math.floor(self.cfg.Decor.WallZ / C)
 	local out = {}
 	for _, c in self._list do
 		local cx, cz = c[1], c[2]
-		local d = self:_dist((cx + 0.5) * C, (cz + 0.5) * C)
-		local wall = d >= ring - C and d < ring + 2 * C
-		if not wall and d < ring - C then
+		local wall = cz == wallRow
+		if cz > wallRow then
 			for dx = -1, 1 do
 				for dz = -1, 1 do
 					if not self:isLand(cx + dx, cz + dz) then
@@ -134,24 +138,23 @@ function IslandShape:barrierCells()
 	return out
 end
 
--- Горы: кандидаты по северной кромке с дрожанием, жадный отбор без пересечений.
+-- Горы: кандидаты по северной кромке с дрожанием, жадный отбор без пересечений, целиком севернее WallZ.
 function IslandShape:mountains()
 	if self._mountains then
 		return self._mountains
 	end
 	local cfg, C, seed = self.cfg, self.C, self._seed
-	local ring = cfg.Arc.R + cfg.Decor.Margin
+	local wallZ = cfg.Decor.WallZ
 	local b = self._bounds
 	local want = cfg.Decor.Mountains
 	local out = {}
 	for n = 1, 600 do
 		local base = 24 + math.floor(hash(seed, n * 5 + 200) * 25)
 		local height = 20 + math.floor(hash(seed, n * 5 + 201) * 41)
-		-- Ровная сетка по X (шаг по номеру кандидата) плюс дрожание, Z у северной кромки.
 		local slot = (n - 1) % want
 		local x = b.minX + (slot + 0.5 + (hash(seed, n * 5 + 202) - 0.5) * 0.6) * (b.maxX - b.minX) / want
-		local z = b.minZ + hash(seed, n * 5 + 203) * 90
-		local ok = self:_dist(x, z) - base / 2 >= ring
+		local z = b.minZ + base / 2 + hash(seed, n * 5 + 203) * math.max(0, wallZ - b.minZ - base)
+		local ok = z + base / 2 <= wallZ
 		for sx = -1, 1 do
 			for sz = -1, 1 do
 				ok = ok and self:isLand(math.floor((x + sx * base / 2) / C), math.floor((z + sz * base / 2) / C))
@@ -171,21 +174,21 @@ function IslandShape:mountains()
 	return out
 end
 
--- Пальмы: кандидаты на декор-полосе, жадный отбор с зазором 8 студов.
+-- Пальмы: кандидаты севернее WallZ, жадный отбор с зазором 8 студов.
 function IslandShape:palms()
 	if self._palms then
 		return self._palms
 	end
 	local cfg, C, seed = self.cfg, self.C, self._seed
-	local ring = cfg.Arc.R + cfg.Decor.Margin
+	local wallZ = cfg.Decor.WallZ
 	local b = self._bounds
 	local mountains = self:mountains()
 	local out = {}
 	for n = 1, 3000 do
 		local x = b.minX + hash(seed, n * 2 + 5000) * (b.maxX - b.minX)
-		local z = b.minZ + hash(seed, n * 2 + 5001) * (b.maxZ - b.minZ)
+		local z = b.minZ + hash(seed, n * 2 + 5001) * (wallZ - 6 - b.minZ)
 		local cx, cz = math.floor(x / C), math.floor(z / C)
-		local ok = self:_dist(x, z) >= ring + 6
+		local ok = true
 		-- Не у самой воды: вся окрестность 3x3 клетки на суше.
 		for dx = -1, 1 do
 			for dz = -1, 1 do
@@ -207,6 +210,19 @@ function IslandShape:palms()
 	end
 	self._palms = out
 	return out
+end
+
+-- Водопад: на самой восточной горе, южный склон, целиком внутри её основания (бутафория).
+function IslandShape:waterfall()
+	local best
+	for _, m in self:mountains() do
+		if not best or m.x > best.x then
+			best = m
+		end
+	end
+	assert(best, "no mountain for the waterfall")
+	local width = math.max(4, math.floor(best.base / 5))
+	return { x = best.x, z = best.z + best.base / 4, width = width, height = best.height }
 end
 
 return IslandShape

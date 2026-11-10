@@ -6,7 +6,7 @@ function Layout.new(cfg)
 	return setmetatable({ cfg = cfg }, Layout)
 end
 
--- Фокус F в плавательной зоне: сюда смотрят все базы.
+-- Фокус F далеко на юге: к нему базы слегка развёрнуты.
 function Layout:focus()
 	local cfg = self.cfg
 	return { x = cfg.Hub.x, z = cfg.Hub.z + cfg.Arc.R }
