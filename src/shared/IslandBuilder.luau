@@ -49,8 +49,8 @@ local STRIPE_GREEN = Color3.fromRGB(60, 180, 80)
 
 local WATERFALL_COLOR = Color3.fromRGB(90, 160, 230)
 local CLIFF_BUDGET = 450
-local DIRT_COLOR = Color3.fromRGB(139, 85, 40)
-local GRASS_COLOR = Color3.fromRGB(85, 175, 55)
+local DIRT_COLOR = Color3.fromRGB(150, 95, 45)
+local GRASS_COLOR = Color3.fromRGB(100, 195, 60)
 local FALL_COLOR = Color3.fromRGB(120, 220, 255)
 local STONE_PATH = Color3.fromRGB(222, 200, 150)
 local WOOD = Color3.fromRGB(130, 90, 50)
@@ -395,7 +395,7 @@ local function buildCliffs(island: Folder): number
 		local w = (c.cx1 - c.cx0 + 1) * cell
 		local x, z = (c.cx0 + c.cx1 + 1) / 2 * cell, (c.cz + 0.5) * cell
 		local dirt = makePart("Cliff", Vector3.new(w, c.h - 1, cell), CFrame.new(x, GROUND_Y + (c.h - 1) / 2, z), DIRT_COLOR, f)
-		dirt.Material = Enum.Material.Ground
+		dirt.Material = Enum.Material.Plastic -- Ground с этим цветом выглядит почти чёрным
 		local grass = makePart("CliffGrass", Vector3.new(w, 1, cell), CFrame.new(x, GROUND_Y + c.h - 0.5, z), GRASS_COLOR, f)
 		grass.Material = Enum.Material.Grass
 		for _, p in { dirt, grass } do
@@ -422,7 +422,7 @@ local function buildWaterfalls(island: Folder): number
 		local n = 2 + i % 2
 		local bw = w.width / n
 		for k = 1, n do
-			piece("Fall", Vector3.new(bw, h, 2), Vector3.new(w.x - w.width / 2 + (k - 0.5) * bw, w.bottomY + h / 2, w.z), FALL_COLOR, if k % 2 == 0 then Enum.Material.Glass else Enum.Material.Neon, 0.35)
+			piece("Fall", Vector3.new(bw, h, 2), Vector3.new(w.x - w.width / 2 + (k - 0.5) * bw, w.bottomY + h / 2, w.z), FALL_COLOR, if k % 2 == 0 then Enum.Material.Glass else Enum.Material.Neon, 0.15)
 		end
 		piece("Pool", Vector3.new(w.width * 1.6, 1, w.width), Vector3.new(w.x, w.bottomY + 0.5, w.z + w.width / 2 + 1), WATERFALL_COLOR, Enum.Material.Neon, 0.35)
 		for k = 1, 3 + i % 2 do
