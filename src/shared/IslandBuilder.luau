@@ -9,7 +9,6 @@ local Layout = require(Shared.Layout).new(Config)
 local Shape = require(Shared.IslandShape).new(Config, Layout)
 
 local GROUND_Y = 2 -- верх песка (суша плоская); Layout считает от y = 0, всё остальное стоит на этой высоте
-local FLOOR_TOP_Y = GROUND_Y + 0.2 -- выше песка, иначе поверхности мерцают (z-fighting)
 local SLOT_HEIGHT = 1 -- центр слота на уровне песка, верх на 0.5 выше
 local SEABED_THICKNESS = 8
 local WATER_TOP_Y = -2
