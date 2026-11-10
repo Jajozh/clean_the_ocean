@@ -575,6 +575,166 @@ local function buildSeabed(ocean: Folder)
 	return #pillars, #slabs
 end
 
+-- Подводный декор из блоков по контракту Decor:items(). Модуль Decor и Config/Layers пишет другой агент: nil допустим.
+local DecorModule = Shared:FindFirstChild("Decor")
+local Decor = if DecorModule then require(DecorModule) else nil
+local LayersModule = if Shared:FindFirstChild("Config") then Shared.Config:FindFirstChild("Layers") else nil
+local Layers = if LayersModule then require(LayersModule) else nil
+local DECOR_BUDGET = 450
+
+local BONE = Color3.fromRGB(225, 220, 200)
+local RUIN_STONE = Color3.fromRGB(110, 115, 125)
+local SEAWEED = Color3.fromRGB(60, 160, 70)
+
+local function rgb(c: any, fallback: Color3): Color3
+	if typeof(c) == "Color3" then
+		return c
+	end
+	if type(c) == "table" then
+		local r, g, b = c.r or c[1], c.g or c[2], c.b or c[3]
+		if r and g and b then
+			return Color3.fromRGB(r, g, b)
+		end
+	end
+	return fallback
+end
+
+local FALLBACK_CORAL = {
+	{ Color3.fromRGB(235, 110, 130), Color3.fromRGB(240, 150, 90) },
+	{ Color3.fromRGB(150, 80, 200), Color3.fromRGB(110, 70, 190) },
+}
+local CRYSTAL_DEFAULT = Color3.fromRGB(90, 220, 255)
+
+-- Строит один предмет; возвращает число Part-ов. Все Part-ы внутри Model, парентится она снаружи.
+local function buildDecorItem(it: any, idx: number, parent: Instance): number
+	local rng = Random.new(idx * 7919 + 13)
+	local s = it.size or 1
+	local level = it.level or 1
+	local layer = if Layers ~= nil then (Layers :: any)[math.clamp(level, 1, #(Layers :: any))] else nil
+	local pal = if layer then layer.palette else nil
+	local model = Instance.new("Model")
+	model.Name = it.kind
+	local origin = CFrame.new(it.x, it.y, it.z) * CFrame.Angles(0, it.rot or 0, 0)
+	local n = 0
+	-- Блок с основанием на y = 0 модели; off по X/Z, base по Y (низ блока).
+	local function put(size: Vector3, off: Vector3, color: Color3, collide: boolean?, neon: boolean?, tilt: CFrame?)
+		local sz = size * s
+		local p = makePart(
+			it.kind,
+			sz,
+			origin * CFrame.new(off.X * s, off.Y * s + sz.Y / 2, off.Z * s) * (tilt or CFrame.new()),
+			color,
+			model
+		)
+		decor(p)
+		p.CanCollide = collide == true
+		if neon then
+			p.Material = Enum.Material.Neon
+		end
+		n += 1
+	end
+
+	if it.kind == "seaweed" then
+		for _ = 1, rng:NextInteger(2, 3) do
+			put(
+				Vector3.new(1, rng:NextNumber(6, 14), 1),
+				Vector3.new(rng:NextNumber(-1.2, 1.2), 0, rng:NextNumber(-1.2, 1.2)),
+				SEAWEED:Lerp(Color3.new(0, 0.3, 0), rng:NextNumber(0, 0.25))
+			)
+		end
+	elseif it.kind == "coral" then
+		local colors = FALLBACK_CORAL[math.clamp(level, 1, 2)]
+		local c1 = colors[1]
+		local c2 = colors[2]
+		if pal and pal.coral then
+			c1 = rgb(pal.coral, c1)
+			c2 = c1:Lerp(Color3.new(1, 1, 1), 0.15)
+		end
+		for k = 1, rng:NextInteger(3, 5) do
+			local w = rng:NextNumber(1.5, 2.5)
+			put(
+				Vector3.new(w, rng:NextNumber(1.5, 2.5), w),
+				Vector3.new(rng:NextNumber(-1.5, 1.5), (k - 1) % 2 * 1.2, rng:NextNumber(-1.5, 1.5)),
+				if k % 2 == 0 then c2 else c1
+			)
+		end
+	elseif it.kind == "crystal" then
+		local c = rgb(pal and pal.crystal, CRYSTAL_DEFAULT)
+		for _ = 1, rng:NextInteger(2, 3) do
+			put(
+				Vector3.new(1, rng:NextNumber(3, 6), 1),
+				Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)),
+				c,
+				false,
+				true,
+				CFrame.Angles(rng:NextNumber(-0.2, 0.2), 0, rng:NextNumber(-0.2, 0.2))
+			)
+		end
+	elseif it.kind == "rock" then
+		local shade = (level - 1) / 2
+		local c = Color3.fromRGB(135, 135, 140):Lerp(Color3.fromRGB(40, 42, 52), shade)
+		for k = 1, rng:NextInteger(1, 2) do
+			put(
+				Vector3.new(rng:NextNumber(3, 5), rng:NextNumber(3, 5), rng:NextNumber(3, 5)),
+				Vector3.new((k - 1) * 3, 0, rng:NextNumber(-1, 1)),
+				c:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.15))
+			)
+		end
+	elseif it.kind == "ruin" then
+		put(Vector3.new(3, 12, 3), Vector3.new(-4.5, 0, 0), RUIN_STONE, true)
+		put(Vector3.new(3, 12, 3), Vector3.new(4.5, 0, 0), RUIN_STONE, true)
+		put(Vector3.new(12, 3, 3), Vector3.new(0, 12, 0), RUIN_STONE, true)
+		put(Vector3.new(3, 3, 3), Vector3.new(9, 0, 5), RUIN_STONE, true, false, CFrame.Angles(0, 0.4, 0))
+		put(Vector3.new(4, 2, 3), Vector3.new(-8, 0, 6), RUIN_STONE, true, false, CFrame.Angles(0, -0.3, 0))
+	elseif it.kind == "skeleton" then
+		-- Ось вдоль X: хвост -20 .. череп +20. Позвонки по 2 со шагом 3.
+		local spine = rng:NextInteger(7, 9)
+		for k = 0, spine - 1 do
+			put(Vector3.new(2, 2, 2), Vector3.new(-17 + k * 3, 1, 0), BONE, true)
+		end
+		for k = 1, 6 do
+			local x = -14 + k * 3
+			for _, side in { -1, 1 } do
+				put(
+					Vector3.new(0.8, 5, 0.8),
+					Vector3.new(x, 2, side * 2.2),
+					BONE,
+					true,
+					false,
+					CFrame.Angles(side * 0.5, 0, 0)
+				)
+			end
+		end
+		put(Vector3.new(6, 4, 5), Vector3.new(15, 0, 0), BONE, true)
+		for _, side in { -1, 1 } do
+			-- глазницы на переднем торце черепа (+X), чуть выступают
+			local eye = makePart(
+				"Eye",
+				Vector3.new(0.4, 1, 1) * s,
+				origin * CFrame.new(18.1 * s, 2.4 * s, side * 1.2 * s),
+				Color3.fromRGB(20, 20, 25),
+				model
+			)
+			decor(eye)
+			n += 1
+		end
+	end
+	model.Parent = parent
+	return n
+end
+
+-- Возвращает число Part-ов. Папку Decor парентим в ocean одной операцией в конце.
+local function buildDecor(ocean: Folder): number
+	local items = (Decor :: any).new(Config, seabed):items() or {}
+	local f = folder("Decor", nil :: any)
+	local count = 0
+	for i = 1, math.min(#items, DECOR_BUDGET) do
+		count += buildDecorItem(items[i], i, f)
+	end
+	f.Parent = ocean
+	return count
+end
+
 local function countParts(root: Instance): number
 	local n = 0
 	for _, d in root:GetDescendants() do
@@ -611,10 +771,13 @@ local function build(options: { showBarriers: boolean? }?)
 	island.Parent = workspace
 
 	local ocean = buildOcean()
-	local pillarCount, slabCount = 0, 0
+	local pillarCount, slabCount, decorCount = 0, 0, 0
 	if seabed ~= nil then
 		buildDeepWater()
 		pillarCount, slabCount = buildSeabed(ocean)
+		if Decor ~= nil then
+			decorCount = buildDecor(ocean)
+		end
 	end
 
 	local barriers = #island.Barrier:GetChildren()
@@ -630,6 +793,7 @@ local function build(options: { showBarriers: boolean? }?)
 		pillars = pillarCount,
 		slabs = slabCount,
 		deepWater = seabed ~= nil,
+		decor = decorCount,
 	}
 end
 
