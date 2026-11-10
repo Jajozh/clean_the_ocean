@@ -6,7 +6,7 @@
 --    качество 1; вещь ложится в пустую витрину (иначе заменяет худшую, если новая реже);
 --  * пассивный доход = сумма itemIncome по занятым витринам;
 --  * стоки: bag/oxygen/flippers (растущие цены), витрина (когда пустых нет), этаж (когда все витрины
---    этажей куплены), «глубина» (костюм n + зона n), полировка вещи. Жадно берём лучший по приросту/цена
+--    этажей куплены), «глубина» (костюм n, он же открывает зону n), полировка вещи. Жадно берём лучший по приросту/цена
 --    и копим на него, если денег не хватает.
 -- Допущения: 1-й этаж и костюм 1 бесплатны; уровень костюма i (i>=2) стоит Tiers.suit[i]; этаж k (k>=2)
 -- стоит Floors[k-1]; фонарь и Floors[3] не используются.
@@ -144,8 +144,8 @@ function Economy.simulate(cfg)
 				floors += 1
 			end)
 		end
-		if zone < #cfg.Zones then
-			local cost = cfg.Zones[zone + 1] + (suit < zone + 1 and cfg.Tiers.suit[zone + 1] or 0)
+		if zone < #cfg.Tiers.suit then
+			local cost = cfg.Tiers.suit[zone + 1] -- костюм n+1 открывает зону n+1, отдельной платы за зону нет
 			local gain = (Economy.itemIncome(cfg, zone + 1, 1) - Economy.itemIncome(cfg, zone, 1)) * math.max(owned, 1)
 			add(cost, gain, function()
 				suit = math.max(suit, zone + 1)
