@@ -1,8 +1,9 @@
--- Контракт формы острова v6: облако 500x270, песок под базами, трава, Swim южнее суши, стена z = Decor.WallZ. Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
+-- Контракт формы острова v7 (из Config/IslandMap): песок под базами, трава, Swim южнее суши, прямой пляж, стена z = Decor.WallZ. Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local Layout = require("../src/shared/Layout")
 local IslandShape = require("../src/shared/IslandShape")
+local map = require("../src/shared/Config/IslandMap")
 
 local test = harness.test
 local layout = Layout.new(cfg)
@@ -61,66 +62,46 @@ local function landCount()
 	return n
 end
 
-local function ellipseHas(cx: number, cz: number)
-	local i = cfg.Island
-	return ((center(cx)) / i.SemiX) ^ 2 + ((center(cz) - i.CenterZ) / i.SemiZ) ^ 2 <= 1
+local function mapChar(cx: number, cz: number)
+	local i, j = cx - map.originX // C + 1, cz - map.originZ // C + 1
+	if j < 1 or j > #map.rows or i < 1 or i > #map.rows[1] then
+		return "~"
+	end
+	return string.sub(map.rows[j], i, i)
 end
 
-test("shape: deterministic for one seed, different for another", function()
+test("shape: deterministic, land is exactly the map (minus anything at or south of Swim)", function()
 	local again = IslandShape.new(cfg, layout)
-	local other = table.clone(cfg)
-	other.Seed = cfg.Seed + 1
-	local third = IslandShape.new(other, layout)
-	local diff = 0
-	eachCell(function(cx, cz)
-		assert(shape:isLand(cx, cz) == again:isLand(cx, cz), "not deterministic")
-		if shape:isLand(cx, cz) ~= third:isLand(cx, cz) then
-			diff += 1
+	local n = 0
+	for cz = map.originZ // C - 2, map.originZ // C + #map.rows + 2 do
+		for cx = map.originX // C - 2, map.originX // C + #map.rows[1] + 2 do
+			assert(shape:isLand(cx, cz) == again:isLand(cx, cz), "not deterministic")
+			assert(shape:isLand(cx, cz) == (mapChar(cx, cz) ~= "~"), ("land differs from the map at %d,%d"):format(cx, cz))
+			n += if shape:isLand(cx, cz) then 1 else 0
 		end
-	end)
-	assert(diff > 0, "seed does not change the outline")
+	end
+	assert(n == landCount() and n > 4000, "land cells " .. n)
 end)
 
-test("shape: ragged edge, but still an ellipse (north half; the south is the flat beach side)", function()
-	local diff, ell = 0, 0
-	eachCell(function(cx, cz)
-		if center(cz) >= cfg.Island.CenterZ then
-			return
-		end
-		local land, inEllipse = shape:isLand(cx, cz), ellipseHas(cx, cz)
-		if inEllipse then
-			ell += 1
-		end
-		if land ~= inEllipse then
-			diff += 1
-		end
-	end)
-	assert(diff >= 40, "edge is too smooth: " .. diff)
-	assert(diff <= ell * 0.15, "edge is too wild: " .. diff)
-end)
-
-test("shape: kind is sand inside the Sand rectangle, grass on other land, nil on water", function()
-	local sand = cfg.Sand
+test("shape: kind is sand where the map says S (incl. the whole sandRect), grass on other land, nil on water", function()
 	local nSand, nGrass = 0, 0
 	eachCell(function(cx, cz)
-		local k = shape:kind(cx, cz)
-		if not shape:isLand(cx, cz) then
+		local k, ch = shape:kind(cx, cz), mapChar(cx, cz)
+		if ch == "~" then
 			assert(k == nil)
 		else
-			local x, z = center(cx), center(cz)
-			local inSand = z >= sand.MinZ and x >= sand.MinX and x <= sand.MaxX
-			assert(k == (if inSand then "sand" else "grass"), ("kind %s at %d,%d"):format(tostring(k), cx, cz))
-			if inSand then
+			assert(k == (if ch == "S" then "sand" else "grass"), ("kind %s at %d,%d"):format(tostring(k), cx, cz))
+			if k == "sand" then
 				nSand += 1
 			else
 				nGrass += 1
 			end
 		end
 	end)
-	assert(nSand > 500 and nGrass > 2000, nSand .. " sand, " .. nGrass .. " grass")
+	assert(nSand > 1500 and nGrass > 3000, nSand .. " sand, " .. nGrass .. " grass")
 end)
 
-test("shape: sand beach is >= 380 wide and >= 80 deep (WallZ to Swim), Lowland is grass at ground level", function()
+test("shape: sand beach is >= 380 wide and >= 80 deep ending at Swim, sandRect and WallZ agree, lowland north of the sand is grass", function()
 	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
 	eachCell(function(cx, cz)
 		if shape:kind(cx, cz) == "sand" then
@@ -130,9 +111,9 @@ test("shape: sand beach is >= 380 wide and >= 80 deep (WallZ to Swim), Lowland i
 	end)
 	assert(x1 - x0 >= 380, "sand width " .. (x1 - x0))
 	assert(z1 - z0 >= 80 and z1 == cfg.Swim.NorthZ, "sand depth " .. (z1 - z0))
-	assert(cfg.Sand.MinZ == WALL_Z and cfg.Lowland.MinZ < cfg.Sand.MinZ)
-	for cz = cellOf(cfg.Lowland.MinZ), cellOf(cfg.Sand.MinZ) - 1 do
-		assert(shape:kind(0, cz) == "grass" and shape:groundY(0, cz) == 2, "lowland row " .. cz)
+	assert(cfg.Sand.MinZ == WALL_Z)
+	for cz = cellOf(WALL_Z) - 3, cellOf(WALL_Z) - 1 do
+		assert(shape:kind(0, cz) == "grass", "row north of the sand " .. cz)
 	end
 end)
 
@@ -150,10 +131,11 @@ test("shape: swim zone is south of the land, no overlap, adjoins the beach", fun
 	end
 end)
 
-test("shape: about 500x270 studs", function()
+test("shape: island is 480..620 wide and 240..340 deep, centred on x = 0", function()
 	local b = shape:bounds()
-	assert(b.maxX - b.minX >= 480 and b.maxX - b.minX <= 540, "width " .. (b.maxX - b.minX))
-	assert(b.maxZ - b.minZ >= 240 and b.maxZ - b.minZ <= 300, "depth " .. (b.maxZ - b.minZ))
+	assert(b.maxX - b.minX >= 480 and b.maxX - b.minX <= 620, "width " .. (b.maxX - b.minX))
+	assert(b.maxZ - b.minZ >= 240 and b.maxZ - b.minZ <= 340, "depth " .. (b.maxZ - b.minZ))
+	assert(math.abs(b.minX + b.maxX) <= 120, "off centre")
 end)
 
 test("groundY: 2 on flat land, beach strip slopes smoothly below the water", function()

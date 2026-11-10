@@ -1,16 +1,16 @@
--- Контракт обрывов v6: три яруса блоков севернее Lowland.MinZ, колонки, водопады, пальмы, пучки, лесенка.
+-- Контракт обрывов v7: высоты и пальмы из Config/IslandMap, колонки, блоки, водопады, пальмы, пучки, лесенка.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local Layout = require("../src/shared/Layout")
 local IslandShape = require("../src/shared/IslandShape")
 local Cliff = require("../src/shared/Cliff")
+local map = require("../src/shared/Config/IslandMap")
 
 local test = harness.test
 local layout = Layout.new(cfg)
 local shape = IslandShape.new(cfg, layout)
 local cliff = Cliff.new(cfg, shape)
 local C, STEP, TIERS = cfg.Cell, cfg.Cliff.Step, cfg.Cliff.Tiers
-local LOW = cfg.Lowland.MinZ
 local B = shape:bounds()
 
 local function cellOf(v: number)
@@ -43,93 +43,93 @@ local function bodyDist(x: number, z: number)
 end
 
 
-local function tierOf(z: number)
+local function tierOfH(h: number)
 	for i, t in TIERS do
-		if z >= t.minZ and z < t.maxZ then
+		if h <= t.maxH then
 			return i
 		end
 	end
-	return if z < TIERS[#TIERS].minZ then #TIERS else nil -- land north of the last tier (noise) belongs to it
+	return #TIERS
 end
 
-test("cliff: h = 0 off the tiers (sand, lowland, water); on tiers a multiple of Step in the tier range", function()
+local function mapChar(cx: number, cz: number)
+	local row = map.rows[cz - map.originZ // C + 1]
+	return if row then string.sub(row, cx - map.originX // C + 1, cx - map.originX // C + 1) else "~"
+end
+
+test("cliff: h comes from the map digits, a multiple of Step <= MaxHeight; 0 on sand, lowland and water; max 8..12 steps", function()
 	local max = 0
 	eachCell(function(cx, cz)
-		local h, z = cliff:height(cx, cz), (cz + 0.5) * C
-		local t = tierOf(z)
-		if not shape:isLand(cx, cz) or not t then
+		local h, ch = cliff:height(cx, cz), mapChar(cx, cz)
+		if ch == "~" or ch == "S" or ch == "g" then
 			assert(h == 0, ("height %d off the tiers at %d,%d"):format(h, cx, cz))
 		else
-			assert(h % STEP == 0 and h >= TIERS[t].minH and h <= TIERS[t].maxH, ("h %d tier %d at %d,%d"):format(h, t, cx, cz))
+			assert(h == string.find("123456789abc", ch, 1, true) * STEP and h <= cfg.Cliff.MaxHeight, ("h %d at %d,%d"):format(h, cx, cz))
 			assert(shape:kind(cx, cz) == "grass")
 		end
 		max = math.max(max, h)
 	end)
-	assert(max >= 80 and max <= cfg.Cliff.MaxHeight, "max " .. max)
+	assert(max >= 8 * STEP and max <= 12 * STEP, "max " .. max)
+	assert(cliff:height(10000, 10000) == 0)
 end)
 
-test("cliff: mean height grows to the north tier by tier, every tier has land", function()
-	local sum, n = {}, {}
+test("cliff: mean height grows to the north (thirds of the island), all three tiers are present", function()
+	local b = shape:bounds()
+	local sum, n, tiers = { 0, 0, 0 }, { 0, 0, 0 }, {}
 	eachCell(function(cx, cz)
-		local t = tierOf((cz + 0.5) * C)
-		if t and shape:isLand(cx, cz) then
-			sum[t], n[t] = (sum[t] or 0) + cliff:height(cx, cz), (n[t] or 0) + 1
+		local h = cliff:height(cx, cz)
+		if h > 0 then
+			local part = math.min(3, 1 + math.floor((cz * C - b.minZ) / (b.maxZ - b.minZ) * 3))
+			sum[part], n[part] = sum[part] + h, n[part] + 1
+			tiers[tierOfH(h)] = true
 		end
 	end)
-	assert(n[1] and n[2] and n[3] and n[1] > 100 and n[3] > 100)
-	assert(sum[1] / n[1] < sum[2] / n[2] and sum[2] / n[2] < sum[3] / n[3])
+	assert(n[1] > 100 and n[2] > 100 and n[3] > 100)
+	-- part 1 is the north third (z grows to the south)
+	assert(sum[1] / n[1] >= sum[2] / n[2] and sum[2] / n[2] >= sum[3] / n[3], "heights do not grow to the north")
+	assert(tiers[1] and tiers[2] and tiers[3], "a tier is missing")
 end)
 
-test("cliff: uneven blocks, >= 60% of neighbouring cell pairs across a block edge differ by >= 8", function()
+test("cliff: blocks tile exactly the cells with h > 0, terraced (many south edges, >= 4 heights)", function()
 	local blocks = cliff:blocks()
 	assert(#blocks >= 40, "blocks " .. #blocks)
-	local id = {}
+	local id, count = {}, 0
 	for i, b in blocks do
-		local w, d = (b.cx1 - b.cx0 + 1) * C, (b.cz1 - b.cz0 + 1) * C
-		assert(w <= 32 and d <= 24, "block too big " .. w .. "x" .. d)
-		assert(b.h % STEP == 0)
+		assert(b.h % STEP == 0 and b.tier == tierOfH(b.h))
 		for cz = b.cz0, b.cz1 do
 			for cx = b.cx0, b.cx1 do
-				if shape:isLand(cx, cz) then
-					assert(cliff:height(cx, cz) == b.h, "block h differs from height")
-					id[cx .. "," .. cz] = i
-				end
+				assert(cliff:height(cx, cz) == b.h, "block h differs from height")
+				assert(id[cx .. "," .. cz] == nil, "block overlap")
+				id[cx .. "," .. cz] = i
+				count += 1
 			end
 		end
 	end
-	local pairs_, big = 0, 0
+	local n = 0
+	eachCell(function(cx, cz)
+		n += if cliff:height(cx, cz) > 0 then 1 else 0
+	end)
+	assert(n == count, "blocks do not cover the cliff cells")
+	local edges, heights = 0, {}
 	for k, i in id do
 		local cx, cz = string.match(k, "(-?%d+),(-?%d+)")
 		cx, cz = tonumber(cx) :: number, tonumber(cz) :: number
-		for _, d in { { 1, 0 }, { 0, 1 } } do
-			local j = id[(cx + d[1]) .. "," .. (cz + d[2])]
-			if j and j ~= i then
-				pairs_ += 1
-				if math.abs(blocks[i].h - blocks[j].h) >= STEP then
-					big += 1
-				end
-			end
+		heights[blocks[i].h] = true
+		local j = id[cx .. "," .. (cz + 1)]
+		if j and blocks[j].h ~= blocks[i].h then
+			edges += 1
 		end
 	end
-	assert(pairs_ > 100 and big >= pairs_ * 0.6, ("%d of %d"):format(big, pairs_))
-end)
-
-test("cliff: niches and outcrops, the front row of tier 1 is not flat", function()
-	-- height of the southernmost row of tier 1 varies along x
-	local seen, n = {}, 0
-	for cx = cellOf(B.minX), cellOf(B.maxX) do
-		local h = cliff:height(cx, cellOf(LOW) - 1)
-		if h > 0 and not seen[h] then
-			seen[h] = true
-			n += 1
-		end
+	local distinct = 0
+	for _ in heights do
+		distinct += 1
 	end
-	assert(n >= 2, "front row is flat")
+	assert(edges >= 150 and distinct >= 4, ("%d south edges, %d heights"):format(edges, distinct))
 end)
 
-test("cliff: columns cover exactly the cells with h > 0, no overlap, no gaps, <= 600", function()
+test("cliff: columns cover exactly the cells with h > 0, no overlap, no gaps, <= 650", function()
 	local cols = cliff:columns()
-	assert(#cols <= 600, "columns " .. #cols)
+	assert(#cols <= 650, "columns " .. #cols)
 	local seen = {}
 	for _, c in cols do
 		assert(c.h >= STEP and c.cx0 <= c.cx1)
@@ -172,7 +172,7 @@ test("waterfalls: 2, one on tier 2 and one on tier 3, south-facing drop, width 6
 	for _, w in list do
 		local cx, cz = cellOf(w.x), cellOf(w.z)
 		assert(shape:isLand(cx, cz))
-		tiers[tierOf((cz + 0.5) * C) or 0] = true
+		tiers[tierOfH(cliff:height(cx, cz))] = true
 		assert(w.width >= 6 and w.width <= 10, "width " .. w.width)
 		assert(w.bottomY == 2)
 		local h = cliff:height(cx, cz)
@@ -185,30 +185,27 @@ test("waterfalls: 2, one on tier 2 and one on tier 3, south-facing drop, width 6
 	assert(math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) >= 40, "waterfalls too close")
 end)
 
-test("palms: 11..12, tier split 2-3 / 3-4 / 1-2 plus 2-3 in the lowland, y = top, sizes, gap, clear of bodies, not on sand", function()
+test("palms: 10..14 from the map, count = Decor.Palms, y = top, sizes 18..30, gap, clear of bodies and stairs, on grass", function()
 	local list = cliff:palms()
-	assert(#list >= 11 and #list <= 12 and #list == cfg.Decor.Palms, "count " .. #list)
-	local per = { [0] = 0, 0, 0, 0 }
+	assert(#list >= 10 and #list <= 14 and #list == cfg.Decor.Palms and #list == #map.palms, "count " .. #list)
 	for i, p in list do
 		local cx, cz = cellOf(p.x), cellOf(p.z)
+		assert(p.x == map.palms[i].x and p.z == map.palms[i].z and p.height == map.palms[i].height, "differs from the map")
 		assert(shape:kind(cx, cz) == "grass", "palm not on grass")
 		local h = cliff:height(cx, cz)
 		assert(math.abs(p.y - (2 + h)) < 1e-9, "palm y " .. p.y)
-		local t = tierOf(p.z) or 0
-		assert(p.tier == t, "tier field " .. tostring(p.tier))
-		if t == 0 then
-			assert(h == 0 and p.z >= LOW and p.z < cfg.Sand.MinZ, "lowland palm outside the lowland")
-		end
-		per[t] += 1
-		assert(p.height >= 14 and p.height <= 26, "height " .. p.height)
+		assert(p.tier == (if h == 0 then 0 else tierOfH(h)), "tier field " .. tostring(p.tier))
+		assert(p.height >= 18 and p.height <= 30, "height " .. p.height)
 		assert(p.lean >= 0 and p.lean <= 0.35, "lean " .. p.lean)
 		assert(bodyDist(p.x, p.z) >= 8, "palm near a body")
+		for _, s in cliff:stairs() do
+			assert((p.x - s.x) ^ 2 + (p.z - s.z) ^ 2 >= 64, "palm on the stairs")
+		end
 		for j = i + 1, #list do
 			local q = list[j]
 			assert((p.x - q.x) ^ 2 + (p.z - q.z) ^ 2 >= 81, "palms too close")
 		end
 	end
-	assert(per[1] >= 2 and per[1] <= 3 and per[2] >= 3 and per[2] <= 4 and per[3] >= 1 and per[3] <= 2 and per[0] >= 2 and per[0] <= 3, ("split %d/%d/%d/%d"):format(per[1], per[2], per[3], per[0]))
 end)
 
 test("tufts: <= Tufts, on top faces (y = top), distinct", function()
@@ -236,26 +233,22 @@ test("stairs: 4 steps on the left, rising 1 stud from y = 2, on grass/sand, not 
 			assert(s.z < list[i - 1].z, "stairs go north")
 		end
 	end
-	assert(list[1].z >= cfg.Sand.MinZ - 12 and list[1].z <= cfg.Sand.MinZ + 12 and list[4].z > cfg.Lowland.MinZ)
+	assert(list[1].z >= cfg.Sand.MinZ - 12 and list[1].z <= cfg.Sand.MinZ + 12 and list[4].z < list[1].z)
 end)
 
-test("cliff: deterministic, seed changes it", function()
+test("cliff: deterministic, seed changes only the decoration noise (lean, tufts, waterfall pick), not the terrain", function()
 	local again = Cliff.new(cfg, shape)
 	local other = table.clone(cfg)
 	other.Seed = cfg.Seed + 1
 	local third = Cliff.new(other, IslandShape.new(other, layout))
-	local diff = 0
 	eachCell(function(cx, cz)
-		assert(cliff:height(cx, cz) == again:height(cx, cz), "not deterministic")
-		if cliff:height(cx, cz) ~= third:height(cx, cz) then
-			diff += 1
-		end
+		assert(cliff:height(cx, cz) == again:height(cx, cz) and cliff:height(cx, cz) == third:height(cx, cz), "height depends on the seed")
 	end)
-	assert(diff > 0, "seed does not change heights")
 	local a, b = cliff:palms(), again:palms()
-	assert(#a == #b and a[1].x == b[1].x and a[#a].z == b[#b].z)
+	assert(#a == #b and a[1].x == b[1].x and a[#a].lean == b[#b].lean)
 	assert(cliff:waterfalls()[1].x == again:waterfalls()[1].x)
 	assert(cliff:tufts()[1].x == again:tufts()[1].x)
+	assert(cliff:tufts()[1].x ~= third:tufts()[1].x or cliff:tufts()[1].z ~= third:tufts()[1].z, "seed does not change tufts")
 end)
 
 return true
