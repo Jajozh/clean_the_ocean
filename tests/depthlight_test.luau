@@ -66,3 +66,5 @@ end)
 test("depthlight: flashlight config", function()
 	assert(cfg.Flashlight.Range == 60 and type(cfg.Flashlight.Key) == "string")
 end)
+
+return true
