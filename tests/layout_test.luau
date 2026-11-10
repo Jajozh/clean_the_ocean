@@ -158,13 +158,13 @@ test("swim: south of every base and spawn", function()
 	end
 end)
 
-test("row: 4 bases left to right, flat arc, ~300 studs, hub between the middle ones", function()
+test("row: 4 bases left to right, flat arc, ~250 studs, hub between the middle ones", function()
 	for i = 1, cfg.MaxPlayers - 1 do
 		assert(layout:basePosition(i).x < layout:basePosition(i + 1).x, "bases are not ordered left to right")
 	end
 	local first, last = layout:basePosition(1), layout:basePosition(cfg.MaxPlayers)
 	local len = last.x - first.x + cfg.Base.Width
-	assert(len >= 270 and len <= 330, "row length " .. len)
+	assert(len >= 230 and len <= 290, "row length " .. len)
 	for i = 1, cfg.MaxPlayers do
 		local f = layout:baseFront(i)
 		assert(f.z > 0.98, "base " .. i .. " does not face south")

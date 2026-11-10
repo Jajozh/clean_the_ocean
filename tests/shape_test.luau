@@ -120,9 +120,9 @@ test("shape: swim zone is south of the land, no overlap, adjoins the beach", fun
 	end
 end)
 
-test("shape: about 440x150 studs, fits the ocean square with a margin", function()
+test("shape: about 380x150 studs, fits the ocean square with a margin", function()
 	local b = shape:bounds()
-	assert(b.maxX - b.minX >= 400 and b.maxX - b.minX <= 480, "width " .. (b.maxX - b.minX))
+	assert(b.maxX - b.minX >= 340 and b.maxX - b.minX <= 420, "width " .. (b.maxX - b.minX))
 	assert(b.maxZ - b.minZ >= 130 and b.maxZ - b.minZ <= 180, "depth " .. (b.maxZ - b.minZ))
 end)
 
