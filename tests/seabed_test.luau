@@ -153,3 +153,5 @@ test("deterministic, seed changes layout", function()
 	end
 	assert(not same, "seed has no effect")
 end)
+
+return true
