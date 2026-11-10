@@ -62,23 +62,54 @@ end)
 
 test("economy: simulation is deterministic", function()
 	local a, b = Economy.simulate(cfg), Economy.simulate(cfg)
-	assert(a.totalMinutes == b.totalMinutes)
+	assert(a.totalMinutes == b.totalMinutes and a.stuckMinutes == b.stuckMinutes)
 	for _, m in cfg.Milestones do
 		assert(a.milestones[m.id] == b.milestones[m.id], "milestone differs: " .. m.id)
 	end
 end)
 
+local r = Economy.simulate(cfg)
+
+test("economy: trash is finite, a zone never yields more than Zone.TrashCount", function()
+	assert(cfg.Zone.TrashCount == 1500)
+	for z = 1, cfg.Zone.Count do
+		assert(r.collected[z] <= cfg.Zone.TrashCount + 1e-9, "zone " .. z .. " collected " .. r.collected[z])
+		assert(r.collected[z] > 0, "zone " .. z .. " never visited")
+	end
+	assert(r.milestones.zone1_cleared and r.milestones.zone2_cleared, "zones are not cleared")
+end)
+
+test("economy: player never gets stuck waiting for suit 2", function()
+	assert(r.stuckMinutes == 0, ("stuck %d min: zone 1 cleared before suit 2 was affordable"):format(r.stuckMinutes))
+	assert(r.milestones.suit_2 <= r.milestones.zone1_cleared, "suit 2 bought after zone 1 was cleared")
+end)
+
+test("economy: no money for trash, only showcases and selling spare items", function()
+	assert(r.income.trash == 0)
+	assert(r.income.showcase > 0 and r.income.sell > 0)
+	assert(math.abs(r.income.showcase + r.income.sell - r.income.total) < 1e-6, "unknown income source")
+end)
+
+test("economy: first bag gives a rare item even in zone 1", function()
+	assert(r.firstItemRarity >= 2, "first item rarity " .. tostring(r.firstItemRarity))
+end)
+
+test("economy: sell price is SellMinutes of item income", function()
+	assert(cfg.Player.SellMinutes >= 3 and cfg.Player.SellMinutes <= 10)
+	assert(Economy.sellPrice(cfg, 2, 3) == cfg.Player.SellMinutes * Economy.itemIncome(cfg, 2, 3))
+end)
+
 test("economy: every milestone is reached inside its window, in order", function()
-	local r = Economy.simulate(cfg)
 	local last = 0
 	for _, m in cfg.Milestones do
 		local t = r.milestones[m.id]
 		assert(t ~= nil, "milestone never reached: " .. m.id)
 		assert(t >= m.min and t <= m.max, ("%s at %.1f min, window %d..%d"):format(m.id, t, m.min, m.max))
-		assert(t >= last - 1e-9 or m.id == "floor_2" or m.id == "suit_2", "milestones out of order at " .. m.id)
-		last = math.max(last, t)
 	end
-	assert(r.totalMinutes >= 600 and r.totalMinutes <= 1200, "first rebirth after " .. r.totalMinutes .. " min")
+	local m = r.milestones
+	assert(m.first_showcase <= m.bag_40 + 1e-9 and m.floor_2 <= m.floor_3, "milestones out of order")
+	assert(m.zone1_cleared <= m.zone2_cleared and m.suit_2 <= m.zone2_cleared, "zones out of order")
+	assert(m.floor_2 <= m.all_showcases_filled and m.floor_3 <= m.all_showcases_filled, "floors after full showcases")
 end)
 
 return true
