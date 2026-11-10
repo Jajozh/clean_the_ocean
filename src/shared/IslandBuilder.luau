@@ -1,4 +1,4 @@
--- Строит остров v3 (хаб, 6 баз по дуге, плавательная зона, горы и пальмы за ней) и океан в Workspace. Идемпотентно.
+-- Строит остров v6 (пляж с хабом и базами, трава, ярусные обрывы, пальмы, водопады, подводная часть) и океан в Workspace. Идемпотентно.
 -- В edit-режиме Studio require кэширует модуль: чтобы перестроить после правок, клонируй всю папку Shared и вызови require(клон.IslandBuilder).build()
 -- Зависимости берём рядом с модулем (script.Parent), а не по пути ReplicatedStorage.Shared:
 -- тогда клон всей папки Shared целиком получает свежий кэш require.
@@ -17,7 +17,7 @@ local seabed = if Seabed ~= nil and Sea ~= nil then (Seabed :: any).new(Config, 
 local DEEP_Y = if seabed ~= nil then -(2 + Sea.Bottom) else nil
 local DEEP_FLOOR = 20 -- толщина песка под глубокой водой
 
--- Обрывы, водопады и пальмы v5 пишет другой модуль и Config.Cliff: на старом конфиге работает старое.
+-- Обрывы, водопады, пальмы и кубики v6 пишет другой модуль и Config.Cliff: если их нет, этого просто не строим.
 local CliffModule = Shared:FindFirstChild("Cliff")
 local CliffCls = if CliffModule then require(CliffModule) else nil
 local cliff = if CliffCls ~= nil and (Config :: any).Cliff ~= nil then (CliffCls :: any).new(Config, Shape) else nil
@@ -31,14 +31,8 @@ local WALL_THICKNESS = 4
 local WATER_STRIP = 150 -- ширина полосы заливки воды по Z
 local BARRIER_HEIGHT = 40 -- стены по суше
 
-local SAND_COLOR = Color3.fromRGB(240, 175, 70)
+local SAND_COLOR = Color3.fromRGB(240, 170, 70)
 local FLOOR_COLOR = Color3.fromRGB(124, 92, 70)
-local TRUNK_COLOR = Color3.fromRGB(120, 80, 45)
-local LEAF_COLOR = Color3.fromRGB(60, 150, 60)
-local ROCK_DARK = Color3.fromRGB(120, 105, 95)
-local ROCK_LIGHT = Color3.fromRGB(150, 140, 130)
-local SNOW_COLOR = Color3.fromRGB(245, 247, 250)
-local SNOW_HEIGHT = 40 -- от этой высоты горы со снежной шапкой
 local BARRIER_DEBUG_COLOR = Color3.fromRGB(255, 40, 40)
 local POST_COLOR = Color3.fromRGB(150, 110, 70)
 local COUNTER_COLOR = Color3.fromRGB(235, 225, 200)
@@ -48,13 +42,16 @@ local STRIPE_RED = Color3.fromRGB(210, 50, 50)
 local STRIPE_GREEN = Color3.fromRGB(60, 180, 80)
 
 local WATERFALL_COLOR = Color3.fromRGB(90, 160, 230)
-local CLIFF_BUDGET = 450
-local DIRT_COLOR = Color3.fromRGB(150, 95, 45)
-local GRASS_COLOR = Color3.fromRGB(100, 195, 60)
+local CLIFF_BUDGET = 600
+local DIRT_COLOR = Color3.fromRGB(135, 72, 30)
+local GRASS_COLOR = Color3.fromRGB(140, 200, 40)
+local TRUNK_COLOR = Color3.fromRGB(200, 90, 20)
+local LEAF_COLORS = { Color3.fromRGB(235, 245, 60), Color3.fromRGB(200, 225, 40) }
+local TUFT_COLORS = { Color3.fromRGB(90, 160, 35), Color3.fromRGB(170, 215, 60) }
+local STAIR_COLOR = Color3.fromRGB(150, 140, 125)
+local PATCH_COLOR = Color3.fromRGB(205, 150, 95)
+local TUFT_BUDGET = 120
 local FALL_COLOR = Color3.fromRGB(120, 220, 255)
-local STONE_PATH = Color3.fromRGB(222, 200, 150)
-local WOOD = Color3.fromRGB(130, 90, 50)
-local DARK_WOOD = Color3.fromRGB(70, 45, 28)
 
 -- Верх суши в мировой точке: Shape:groundY по клетке, если контракт v4 его даёт, иначе плоский GROUND_Y.
 local function groundAt(x: number, z: number): number
@@ -281,13 +278,15 @@ local function buildLand(island: Folder)
 	local runs = Shape:runs()
 	for _, r in runs do
 		local top = r.y or GROUND_Y -- старые runs без y: плоская суша
+		local grass = r.kind == "grass" -- нет kind: песок
 		local part = makePart(
-			"Sand",
+			if grass then "Grass" else "Sand",
 			Vector3.new((r.cx1 - r.cx0 + 1) * cell, if bottom then top - bottom else top + thick, cell),
 			CFrame.new((r.cx0 + r.cx1 + 1) / 2 * cell, if bottom then (top + bottom) / 2 else (top - thick) / 2, (r.cz + 0.5) * cell),
-			SAND_COLOR,
+			if grass then GRASS_COLOR else SAND_COLOR,
 			land
 		)
+		part.Material = if grass then Enum.Material.Grass else Enum.Material.Sand
 		part.TopSurface = Enum.SurfaceType.Studs
 	end
 	return #runs
@@ -297,88 +296,6 @@ local function decor(part: Part)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-end
-
-local function buildMountains(island: Folder)
-	local folderM = folder("Mountains", island)
-	local list = Shape:mountains() or {}
-	for i, m in list do
-		local tiers = if m.height < 20 then 3 elseif m.height < 40 then 4 else 5
-		local tierH = m.height / tiers
-		local yaw = (i * 37 % 90) * math.pi / 180 -- детерминированный поворот
-		local aspect = 0.75 + (i % 4) * 0.08 -- глубина относительно ширины
-		local shade = ((i * 7) % 5 - 2) * 0.03
-		local model = Instance.new("Model")
-		model.Name = "Mountain" .. i
-		local origin = CFrame.new(m.x, GROUND_Y, m.z) * CFrame.Angles(0, yaw, 0)
-		for k = 0, tiers - 1 do
-			local w = math.max(m.base * (1 - 0.8 * k / tiers), 4)
-			local color = ROCK_DARK:Lerp(ROCK_LIGHT, math.clamp(k / (tiers - 1) + shade, 0, 1))
-			if k == tiers - 1 and m.height >= SNOW_HEIGHT then
-				color = SNOW_COLOR
-			end
-			local part = makePart(
-				"Tier" .. (k + 1),
-				Vector3.new(w, tierH, w * aspect),
-				origin * CFrame.new(0, tierH * (k + 0.5), 0),
-				color,
-				model
-			)
-			decor(part)
-		end
-		model.Parent = folderM
-	end
-	return #list
-end
-
-local function buildPalms(island: Folder)
-	local palms = folder("Palms", island)
-	local list = Shape:palms() or {}
-	for i, p in list do
-		local blocks = 3 + i % 2
-		local scale = 1 + (i % 4) * 0.1
-		local model = Instance.new("Model")
-		model.Name = "Palm" .. i
-		local origin = CFrame.new(p.x, groundAt(p.x, p.z), p.z)
-		local function put(name: string, size: Vector3, off: Vector3, color: Color3)
-			decor(makePart(name, size, origin * CFrame.new(off), color, model))
-		end
-
-		local trunkH = 3 * scale
-		for k = 0, blocks - 1 do
-			put("Trunk", Vector3.new(3, trunkH, 3), Vector3.new(0, trunkH * (k + 0.5), 0), TRUNK_COLOR)
-		end
-		local topY = trunkH * blocks
-		-- Крона: четыре листа крестом и верхний блок.
-		put("Leaf", Vector3.new(4, 1, 3), Vector3.new(3.5, topY + 0.5, 0), LEAF_COLOR)
-		put("Leaf", Vector3.new(4, 1, 3), Vector3.new(-3.5, topY + 0.5, 0), LEAF_COLOR)
-		put("Leaf", Vector3.new(3, 1, 4), Vector3.new(0, topY + 0.5, 3.5), LEAF_COLOR)
-		put("Leaf", Vector3.new(3, 1, 4), Vector3.new(0, topY + 0.5, -3.5), LEAF_COLOR)
-		put("LeafTop", Vector3.new(3, 1, 3), Vector3.new(0, topY + 1.5, 0), LEAF_COLOR)
-		model.Parent = palms
-	end
-	return #list
-end
-
--- Бутафорский водопад на горе: столб синих блоков вершина-подножие и пятно воды у подножия.
-local function buildWaterfall(island: Folder): boolean
-	local fn = (Shape :: any).waterfall
-	local wf = if fn then fn(Shape) else nil
-	if wf == nil then
-		return false
-	end
-	local model = Instance.new("Model")
-	model.Name = "Waterfall"
-	local base = groundAt(wf.x, wf.z)
-	local function blue(part: Part)
-		part.Material = Enum.Material.Neon
-		part.Transparency = 0.35
-		decor(part)
-	end
-	blue(makePart("Fall", Vector3.new(wf.width, wf.height, 2), CFrame.new(wf.x, base + wf.height / 2, wf.z), WATERFALL_COLOR, model))
-	blue(makePart("Pool", Vector3.new(wf.width, 1, wf.width), CFrame.new(wf.x, base + 0.5, wf.z), WATERFALL_COLOR, model))
-	model.Parent = island
-	return true
 end
 
 -- Ступенчатые обрывы: Part на колонку (земля) и травяная плита сверху (внутри высоты колонки, без z-fighting).
@@ -395,7 +312,7 @@ local function buildCliffs(island: Folder): number
 		local w = (c.cx1 - c.cx0 + 1) * cell
 		local x, z = (c.cx0 + c.cx1 + 1) / 2 * cell, (c.cz + 0.5) * cell
 		local dirt = makePart("Cliff", Vector3.new(w, c.h - 1, cell), CFrame.new(x, GROUND_Y + (c.h - 1) / 2, z), DIRT_COLOR, f)
-		dirt.Material = Enum.Material.Plastic -- Ground с этим цветом выглядит почти чёрным
+		dirt.Material = Enum.Material.Plastic
 		local grass = makePart("CliffGrass", Vector3.new(w, 1, cell), CFrame.new(x, GROUND_Y + c.h - 0.5, z), GRASS_COLOR, f)
 		grass.Material = Enum.Material.Grass
 		for _, p in { dirt, grass } do
@@ -433,9 +350,8 @@ local function buildWaterfalls(island: Folder): number
 	return #list
 end
 
-local PALM_LEAVES = { Color3.fromRGB(170, 205, 60), Color3.fromRGB(110, 170, 50) }
-
-local function buildPalmsV5(island: Folder): number
+-- Пальмы v6: ствол из 3 сегментов с изгибом на lean, крона звездой из 9 листьев по 5 блоков по дуге вниз.
+local function buildPalms(island: Folder): number
 	local palms = folder("Palms", island)
 	local list = (cliff :: any):palms() or {}
 	for i, p in list do
@@ -444,157 +360,108 @@ local function buildPalmsV5(island: Folder): number
 		local function put(name: string, size: Vector3, cf: CFrame, color: Color3)
 			decor(makePart(name, size, cf, color, model))
 		end
-		local segs = math.clamp(math.ceil(p.height / 5), 3, 4)
-		local segH = p.height / segs
+		local segH = p.height / 3
 		local dir = i * 1.3
-		local dx, dz = p.lean * math.cos(dir), p.lean * math.sin(dir)
+		local dx, dz = p.lean * math.cos(dir) / 3, p.lean * math.sin(dir) / 3
 		local cx, cy, cz = p.x, p.y, p.z
-		for _ = 1, segs do
-			put("Trunk", Vector3.new(2, segH, 2), CFrame.new(cx, cy + segH / 2, cz), Color3.fromRGB(150, 95, 50))
-			cx, cy, cz = cx + dx, cy + segH, cz + dz
+		for k = 1, 3 do
+			-- Каждый следующий сегмент смещён сильнее: изгиб.
+			local ox, oz = dx * k, dz * k
+			put("Trunk", Vector3.new(2, segH, 2), CFrame.new(cx, cy + segH / 2, cz), TRUNK_COLOR)
+			cx, cy, cz = cx + ox, cy + segH, cz + oz
 		end
-		for k = 0, 5 do
-			local a = k * math.pi / 3 + i
-			put("Leaf", Vector3.new(8, 1, 2), CFrame.new(cx, cy, cz) * CFrame.Angles(0, a, 0) * CFrame.new(3.5, 0, 0) * CFrame.Angles(0, 0, -0.35), PALM_LEAVES[k % 2 + 1])
-		end
-		for k = 1, 2 do
-			put("Coconut", Vector3.new(1, 1, 1), CFrame.new(cx + (k - 1.5) * 1.2, cy - 1, cz + (k - 1.5) * 0.8), Color3.fromRGB(90, 60, 30))
+		for k = 0, 8 do
+			local a = k * 2 * math.pi / 9 + i
+			local cf = CFrame.new(cx, cy, cz) * CFrame.Angles(0, a, 0)
+			for j = 1, 5 do
+				-- Блок j сдвинут наружу и опущен по параболе, наклон растёт к концу листа.
+				local out, drop = 1.6 + (j - 1) * 1.8, (j - 1) ^ 2 * 0.22
+				put("Leaf", Vector3.new(2, 1, 2), cf * CFrame.new(out, -drop, 0) * CFrame.Angles(0, 0, -0.12 * (j - 1)), LEAF_COLORS[(k + j) % 2 + 1])
+			end
 		end
 		model.Parent = palms
 	end
 	return #list
 end
 
--- Реквизит берега, до 60 деталей. Хаб: x -20..20, z -34..-22; базы по бокам от |x| = 26; пляж z 4..36, вода с z = 36.
-local function buildProps(island: Folder): number
-	local f = folder("Props", island)
-	local n = 0
-	local function put(name: string, size: Vector3, pos: Vector3, color: Color3, solid: boolean?, mat: Enum.Material?, yaw: number?)
-		local p = makePart(name, size, CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0), color, f)
-		p.CanCollide = solid == true
-		p.CanQuery = false
-		p.CanTouch = false
-		if mat then
-			p.Material = mat
-		end
-		n += 1
-	end
-	local hubFront, hubX = -math.huge, Config.Hub.x
-	for _, b in Layout:hubBuildings() do
-		hubFront = math.max(hubFront, b.z + b.sizeZ / 2)
-	end
-	local sw = Layout:swim()
-	local g = GROUND_Y
-
-	-- Пирс справа от центра входа: настил над пляжем в воду, столбики по бокам.
-	local px = (sw.minX + sw.maxX) / 2 + 14
-	put("PierDeck", Vector3.new(6, 1, 30), Vector3.new(px, g + 0.5, sw.minZ + 6), WOOD, true)
-	for k = 0, 2 do
-		for _, sx in { -1, 1 } do
-			put("PierPost", Vector3.new(1, 9, 1), Vector3.new(px + sx * 3.2, g - 3.5, sw.minZ - 8 + k * 14), DARK_WOOD, true)
-		end
-	end
-
-	-- Забор вдоль песка западнее хаба.
-	for k = 0, 4 do
-		local cx, z = -110 + k * 20, 2
-		put("FencePost", Vector3.new(1, 3, 1), Vector3.new(cx - 5, g + 1.5, z), WOOD)
-		put("FencePost", Vector3.new(1, 3, 1), Vector3.new(cx + 5, g + 1.5, z), WOOD)
-		put("FenceRail", Vector3.new(10, 0.6, 0.6), Vector3.new(cx, g + 2.2, z), WOOD)
-	end
-
-	-- Спасательные круги на пляже: кольцо из 4 блоков.
-	for k, cx in { -30, -6, 30 } do
-		local z = hubFront + 24
-		local y = groundAt(cx, z) + 0.3
-		for j, o in { Vector3.new(1.5, 0, 0), Vector3.new(-1.5, 0, 0), Vector3.new(0, 0, 1.5), Vector3.new(0, 0, -1.5) } do
-			put("Ring", Vector3.new(2, 0.6, 2), Vector3.new(cx, y, z) + o, if (j + k) % 2 == 0 then STRIPE_RED else Color3.new(1, 1, 1))
-		end
-	end
-
-	-- Бочки и ящики рядом с хабом.
-	for k, o in { Vector3.new(-23, 0, 6), Vector3.new(-23, 0, 10), Vector3.new(23, 0, 6), Vector3.new(23, 0, 10) } do
-		local x, z = hubX + o.X, hubFront + o.Z
-		local y = groundAt(x, z)
-		if k % 2 == 1 then
-			put("Barrel", Vector3.new(2.4, 3, 2.4), Vector3.new(x, y + 1.5, z), Color3.fromRGB(140, 85, 45), false, Enum.Material.Wood)
-		else
-			put("Crate", Vector3.new(3, 3, 3), Vector3.new(x, y + 1.5, z), Color3.fromRGB(180, 130, 70), false, Enum.Material.Wood, 0.3)
-		end
-	end
-
-	-- Фонари вдоль дорожки.
-	for _, dx in { -22, -8, 8, 22 } do
-		local x, z = hubX + dx, hubFront + 12
-		local y = groundAt(x, z)
-		put("LampPost", Vector3.new(0.8, 6, 0.8), Vector3.new(x, y + 3, z), DARK_WOOD)
-		put("Lamp", Vector3.new(1.4, 1.4, 1.4), Vector3.new(x, y + 6.7, z), Color3.fromRGB(255, 200, 110), false, Enum.Material.Neon)
-	end
-
-	-- Гирлянда между двумя столбами над хабом, флажки по провисающей линии.
-	local gz, gh = hubFront + 4, 12
-	for _, sx in { -1, 1 } do
-		put("GarlandPole", Vector3.new(0.8, gh, 0.8), Vector3.new(hubX + sx * 22, g + gh / 2, gz), DARK_WOOD)
-	end
-	local flagColors = { Color3.fromRGB(230, 60, 60), Color3.fromRGB(250, 200, 50), Color3.fromRGB(60, 170, 230), Color3.fromRGB(80, 200, 100) }
-	for k = 1, 8 do
-		local t = (k - 0.5) / 8
-		put("Flag", Vector3.new(1, 1, 0.2), Vector3.new(hubX - 22 + 44 * t, g + gh - 1 - math.sin(t * math.pi) * 2, gz), flagColors[k % 4 + 1])
+local function buildTufts(island: Folder): number
+	local f = folder("Tufts", island)
+	local list = (cliff :: any):tufts() or {}
+	local n = math.min(#list, TUFT_BUDGET)
+	for i = 1, n do
+		local t = list[i]
+		decor(makePart("Tuft", Vector3.new(1.5, 1.5, 1.5), CFrame.new(t.x, t.y + 0.75, t.z), TUFT_COLORS[i % 2 + 1], f))
 	end
 	return n
 end
 
--- Мощёная дорожка вдоль киосков и травяные пятна (у подножия обрывов и у киосков), до 25 плит-пятен.
-local function buildGround(island: Folder)
-	local f = folder("Ground", island)
-	local function slab(name: string, size: Vector3, x: number, z: number, color: Color3, mat: Enum.Material)
-		local p = makePart(name, size, CFrame.new(x, groundAt(x, z) + size.Y / 2, z), color, f)
-		p.Material = mat
-		decor(p)
+local function buildStairs(island: Folder): number
+	local f = folder("Stairs", island)
+	local list = (cliff :: any):stairs() or {}
+	for _, st in list do
+		local p = makePart("Stair", Vector3.new(10, 1, 4), CFrame.new(st.x, st.y - 0.5, st.z), STAIR_COLOR, f)
+		p.Material = Enum.Material.Slate
 	end
-	local front = -math.huge
-	local minX, maxX = math.huge, -math.huge
-	for _, b in Layout:hubBuildings() do
-		front = math.max(front, b.z + b.sizeZ / 2)
-		minX, maxX = math.min(minX, b.x - b.sizeX / 2), math.max(maxX, b.x + b.sizeX / 2)
-	end
-	local nSlabs = math.floor((maxX - minX) / 4)
-	for k = 0, nSlabs - 1 do
-		slab("Path", Vector3.new(4, 0.2, 6), minX + (k + 0.5) * 4, front + 4, STONE_PATH:Lerp(Color3.new(1, 1, 1), (k % 2) * 0.08), Enum.Material.Slate)
-	end
+	return #list
+end
 
-	local patches = 0
-	local function patch(x: number, z: number)
-		if patches >= 25 then
-			return
+-- 6..8 плит тёмного песка: плита целиком на песке (4 угла по Shape:kind), вне баз и хаба. Детерминированно по индексу.
+local function buildSandPatches(island: Folder): number
+	local f = folder("SandPatches", island)
+	local cell = Config.Cell
+	local sand = {}
+	for _, r in Shape:runs() or {} do
+		if r.kind == nil or r.kind == "sand" then
+			table.insert(sand, r)
 		end
-		patches += 1
-		local s = 6 + (patches * 5) % 7 -- 6..12
-		slab("Grass", Vector3.new(s, 0.2, s * 0.75), x, z, GRASS_COLOR, Enum.Material.Grass)
 	end
+	if #sand == 0 then
+		return 0
+	end
+	local function isSand(x: number, z: number): boolean
+		local k = (Shape :: any).kind
+		if k == nil then
+			return true
+		end
+		return k(Shape, math.floor(x / cell), math.floor(z / cell)) == "sand"
+	end
+	-- Занятые прямоугольники: хаб и круги баз (полудиагональ с запасом на поворот).
+	local rects = {}
 	for _, b in Layout:hubBuildings() do
-		patch(b.x - b.sizeX / 2 - 6, b.z + 2)
-		patch(b.x + b.sizeX / 2 + 6, b.z + 2)
-		patch(b.x, b.z - b.sizeZ / 2 - 5)
+		table.insert(rects, { x0 = b.x - b.sizeX / 2 - 2, x1 = b.x + b.sizeX / 2 + 2, z0 = b.z - b.sizeZ / 2 - 2, z1 = b.z + b.sizeZ / 2 + 2 })
 	end
-	if cliff ~= nil then
-		local cell = Config.Cell
-		local cols = (cliff :: any):columns() or {}
-		local occ: { [string]: boolean } = {}
-		for _, c in cols do
-			for cx = c.cx0, c.cx1 do
-				occ[cx .. ":" .. c.cz] = true
+	local br = math.sqrt(Config.Base.Width ^ 2 + Config.Base.Depth ^ 2) / 2 + 2
+	for i = 1, Config.MaxPlayers do
+		local bp = Layout:basePosition(i)
+		table.insert(rects, { x0 = bp.x - br, x1 = bp.x + br, z0 = bp.z - br, z1 = bp.z + br })
+	end
+	local function free(x: number, z: number, hx: number, hz: number): boolean
+		for _, r in rects do
+			if x + hx > r.x0 and x - hx < r.x1 and z + hz > r.z0 and z - hz < r.z1 then
+				return false
 			end
 		end
-		local step = math.max(math.floor(#cols / 19), 1)
-		for i = 1, #cols, step do
-			local c = cols[i]
-			local mid = math.floor((c.cx0 + c.cx1) / 2)
-			if not occ[mid .. ":" .. (c.cz + 1)] and not occ[mid .. ":" .. (c.cz + 2)] then
-				patch((mid + 0.5) * cell, (c.cz + 2) * cell)
-			end
+		return isSand(x - hx, z - hz) and isSand(x + hx, z - hz) and isSand(x - hx, z + hz) and isSand(x + hx, z + hz)
+	end
+	local placed = 0
+	for attempt = 1, 60 do
+		if placed >= 7 then
+			break
+		end
+		local h1, h2, h3, h4 = (attempt * 2654435761) % 1000, (attempt * 40503) % 1000, (attempt * 7919) % 7, (attempt * 104729) % 7
+		local r = sand[h1 % #sand + 1]
+		local x = (r.cx0 + (r.cx1 - r.cx0 + 1) * (h2 / 1000)) * cell
+		local z = (r.cz + 0.5) * cell
+		local sx, sz = 6 + h3, 6 + h4 -- 6..12
+		if free(x, z, sx / 2, sz / 2) then
+			placed += 1
+			local top = (r.y or GROUND_Y) + 0.1
+			local p = makePart("SandPatch", Vector3.new(sx, 0.2, sz), CFrame.new(x, top, z), PATCH_COLOR, f)
+			p.Material = Enum.Material.Sand
+			decor(p)
 		end
 	end
+	return placed
 end
 
 local function applyWaterAndLight()
@@ -1005,20 +872,15 @@ local function build(options: { showBarriers: boolean? }?)
 	buildBases(island)
 	buildHub(island)
 	buildSpawns(island)
-	local mountainCount, palmCount, cliffParts, waterfallCount = 0, 0, 0, 0
-	local hasWaterfall = false
+	local palmCount, cliffParts, waterfallCount, tuftCount, stairCount = 0, 0, 0, 0, 0
 	if cliff ~= nil then
 		cliffParts = buildCliffs(island)
 		waterfallCount = buildWaterfalls(island)
-		palmCount = buildPalmsV5(island)
-		hasWaterfall = waterfallCount > 0
-	else
-		mountainCount = buildMountains(island)
 		palmCount = buildPalms(island)
-		hasWaterfall = buildWaterfall(island)
+		tuftCount = buildTufts(island)
+		stairCount = buildStairs(island)
 	end
-	local propCount = buildProps(island)
-	buildGround(island)
+	buildSandPatches(island)
 	applyWaterAndLight()
 	buildBarrier(island, showBarriers)
 	island.Parent = workspace
@@ -1040,12 +902,11 @@ local function build(options: { showBarriers: boolean? }?)
 		seconds = os.clock() - started,
 		landRuns = landRuns,
 		palms = palmCount,
-		mountains = mountainCount,
 		barriers = barriers,
-		waterfall = hasWaterfall,
 		cliffParts = cliffParts,
 		waterfalls = waterfallCount,
-		props = propCount,
+		tufts = tuftCount,
+		stairs = stairCount,
 		pillars = pillarCount,
 		slabs = slabCount,
 		deepWater = seabed ~= nil,
