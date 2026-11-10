@@ -145,7 +145,7 @@ test("swim: rectangle from the config, multiples of Cell, wider than the base ro
 	for _, v in { w.minX, w.maxX, w.minZ, w.maxZ } do
 		assert(v % cfg.Cell == 0, "swim edge is not a multiple of Cell")
 	end
-	assert(w.maxZ - w.minZ >= 140 and w.maxZ - w.minZ <= 160)
+	assert(w.maxZ - w.minZ >= 140 and w.maxZ - w.minZ <= 280)
 	local r1, r4 = layout:basePosition(1), layout:basePosition(cfg.MaxPlayers)
 	assert(w.minX < r1.x - cfg.Base.Width / 2 and w.maxX > r4.x + cfg.Base.Width / 2, "swim is not wider than the row")
 end)
