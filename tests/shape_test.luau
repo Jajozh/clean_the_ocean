@@ -1,5 +1,4 @@
--- Контракт формы острова v4: широкий боб, Swim южнее суши, пляж, прямая стена z = Decor.WallZ,
--- за ней декор (горы, пальмы, водопад). Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
+-- Контракт формы острова v6: облако 500x270, песок под базами, трава, Swim южнее суши, стена z = Decor.WallZ. Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local Layout = require("../src/shared/Layout")
@@ -100,10 +99,41 @@ test("shape: ragged edge, but still an ellipse (north half; the south is the fla
 	assert(diff <= ell * 0.15, "edge is too wild: " .. diff)
 end)
 
-test("shape: kind is sand on land, nil on water", function()
+test("shape: kind is sand inside the Sand rectangle, grass on other land, nil on water", function()
+	local sand = cfg.Sand
+	local nSand, nGrass = 0, 0
 	eachCell(function(cx, cz)
-		assert(shape:kind(cx, cz) == (if shape:isLand(cx, cz) then "sand" else nil))
+		local k = shape:kind(cx, cz)
+		if not shape:isLand(cx, cz) then
+			assert(k == nil)
+		else
+			local x, z = center(cx), center(cz)
+			local inSand = z >= sand.MinZ and x >= sand.MinX and x <= sand.MaxX
+			assert(k == (if inSand then "sand" else "grass"), ("kind %s at %d,%d"):format(tostring(k), cx, cz))
+			if inSand then
+				nSand += 1
+			else
+				nGrass += 1
+			end
+		end
 	end)
+	assert(nSand > 500 and nGrass > 2000, nSand .. " sand, " .. nGrass .. " grass")
+end)
+
+test("shape: sand beach is >= 380 wide and >= 80 deep (WallZ to Swim), Lowland is grass at ground level", function()
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	eachCell(function(cx, cz)
+		if shape:kind(cx, cz) == "sand" then
+			x0, x1 = math.min(x0, cx * C), math.max(x1, (cx + 1) * C)
+			z0, z1 = math.min(z0, cz * C), math.max(z1, (cz + 1) * C)
+		end
+	end)
+	assert(x1 - x0 >= 380, "sand width " .. (x1 - x0))
+	assert(z1 - z0 >= 80 and z1 == cfg.Swim.NorthZ, "sand depth " .. (z1 - z0))
+	assert(cfg.Sand.MinZ == WALL_Z and cfg.Lowland.MinZ < cfg.Sand.MinZ)
+	for cz = cellOf(cfg.Lowland.MinZ), cellOf(cfg.Sand.MinZ) - 1 do
+		assert(shape:kind(0, cz) == "grass" and shape:groundY(0, cz) == 2, "lowland row " .. cz)
+	end
 end)
 
 test("shape: swim zone is south of the land, no overlap, adjoins the beach", function()
@@ -120,10 +150,10 @@ test("shape: swim zone is south of the land, no overlap, adjoins the beach", fun
 	end
 end)
 
-test("shape: about 380x150 studs, fits the ocean square with a margin", function()
+test("shape: about 500x270 studs", function()
 	local b = shape:bounds()
-	assert(b.maxX - b.minX >= 340 and b.maxX - b.minX <= 420, "width " .. (b.maxX - b.minX))
-	assert(b.maxZ - b.minZ >= 130 and b.maxZ - b.minZ <= 180, "depth " .. (b.maxZ - b.minZ))
+	assert(b.maxX - b.minX >= 480 and b.maxX - b.minX <= 540, "width " .. (b.maxX - b.minX))
+	assert(b.maxZ - b.minZ >= 240 and b.maxZ - b.minZ <= 300, "depth " .. (b.maxZ - b.minZ))
 end)
 
 test("groundY: 2 on flat land, beach strip slopes smoothly below the water", function()
@@ -143,19 +173,23 @@ test("groundY: 2 on flat land, beach strip slopes smoothly below the water", fun
 	assert(prev >= 2 - cfg.Beach.Drop - 1e-9)
 end)
 
-test("shape: hub, base corners, spawns and hub buildings are on land", function()
-	assert(landAt(cfg.Hub.x, cfg.Hub.z))
+local function sandAt(x: number, z: number)
+	return shape:kind(cellOf(x), cellOf(z)) == "sand"
+end
+
+test("shape: hub, base corners, spawns and hub buildings are on sand", function()
+	assert(sandAt(cfg.Hub.x, cfg.Hub.z))
 	for i = 1, cfg.MaxPlayers do
 		for _, pt in baseCorners(i) do
-			assert(landAt(pt[1], pt[2]), ("base %d is off the island"):format(i))
+			assert(sandAt(pt[1], pt[2]), ("base %d is off the island"):format(i))
 		end
 		local s = layout:spawnPosition(i)
-		assert(landAt(s.x, s.z), ("spawn %d is off the island"):format(i))
+		assert(sandAt(s.x, s.z), ("spawn %d is off the island"):format(i))
 	end
 	for _, b in layout:hubBuildings() do
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
-				assert(landAt(b.x + sx * b.sizeX / 2, b.z + sz * b.sizeZ / 2), b.id .. " is off the island")
+				assert(sandAt(b.x + sx * b.sizeX / 2, b.z + sz * b.sizeZ / 2), b.id .. " is off the island")
 			end
 		end
 	end
@@ -201,6 +235,15 @@ test("runs: carry y equal to groundY, runs never mix heights", function()
 		assert(type(r.y) == "number")
 		for cx = r.cx0, r.cx1 do
 			assert(shape:groundY(cx, r.cz) == r.y, "run y differs from groundY")
+		end
+	end
+end)
+
+test("runs: carry kind equal to shape:kind, runs never mix kinds", function()
+	for _, r in shape:runs() do
+		assert(r.kind == "sand" or r.kind == "grass")
+		for cx = r.cx0, r.cx1 do
+			assert(shape:kind(cx, r.cz) == r.kind, "run kind differs")
 		end
 	end
 end)
@@ -262,59 +305,6 @@ test("barrier: playable land is sealed (8-neighbour flood from the hub), north l
 	local w = layout:swim()
 	assert(seen[cellOf(0) .. "," .. (cellOf(w.minZ) - 1)], "beach centre is not reachable")
 	assert(n > 1000, "playable area is tiny: " .. n)
-end)
-
-test("mountains: decor north of the wall line, on land, not overlapping", function()
-	local list = shape:mountains()
-	assert(#list >= 8, "too few mountains: " .. #list)
-	for a = 1, #list do
-		local m = list[a]
-		assert(m.base >= 24 and m.base <= 48 and m.height >= 20 and m.height <= 60, "bad mountain size")
-		assert(m.z + m.base / 2 <= WALL_Z, "mountain in front of the wall line")
-		for _, sx in { -1, 0, 1 } do
-			for _, sz in { -1, 0, 1 } do
-				assert(landAt(m.x + sx * m.base / 2, m.z + sz * m.base / 2), "mountain hangs over the water")
-			end
-		end
-		for b = a + 1, #list do
-			local dx, dz = m.x - list[b].x, m.z - list[b].z
-			assert(math.sqrt(dx * dx + dz * dz) >= (m.base + list[b].base) / 2, "mountains overlap")
-		end
-	end
-end)
-
-test("palms: decor north of the wall line, on land, apart from each other and from mountains", function()
-	local palms, mountains = shape:palms(), shape:mountains()
-	assert(#palms >= 20, "too few palms: " .. #palms)
-	for a = 1, #palms do
-		local p = palms[a]
-		assert(landAt(p.x, p.z), "palm in water")
-		assert(p.z <= WALL_Z - 6, "palm in front of the wall line")
-		for b = a + 1, #palms do
-			local dx, dz = p.x - palms[b].x, p.z - palms[b].z
-			assert(dx * dx + dz * dz >= 8 * 8, "palms too close")
-		end
-		for _, m in mountains do
-			local dx, dz = p.x - m.x, p.z - m.z
-			assert(math.sqrt(dx * dx + dz * dz) >= m.base / 2 + 3, "palm inside a mountain")
-		end
-	end
-end)
-
-test("waterfall: on one mountain, inside its base, faces south, deterministic", function()
-	local wf = shape:waterfall()
-	assert(wf.width > 0 and wf.height > 0)
-	local inside = false
-	for _, m in shape:mountains() do
-		local d = math.sqrt((wf.x - m.x) ^ 2 + (wf.z - m.z) ^ 2)
-		if d + wf.width / 2 <= m.base / 2 and wf.height <= m.height then
-			inside = true
-			assert(wf.z >= m.z, "waterfall is not on the south face")
-		end
-	end
-	assert(inside, "waterfall is not inside a mountain base")
-	local again = IslandShape.new(cfg, layout):waterfall()
-	assert(again.x == wf.x and again.z == wf.z and again.width == wf.width and again.height == wf.height)
 end)
 
 test("island and swim zone fit into the ocean square with a margin", function()
