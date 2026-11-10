@@ -270,7 +270,7 @@ test("spawn: in front of the base, SpawnOffset past its front edge", function()
 end)
 
 test("ocean: deep enough and wide enough", function()
-	assert(cfg.Ocean.Depth > 0 and cfg.Ocean.Half >= cfg.Island.SemiX + 100)
+	assert(cfg.Ocean.Depth > 0 and cfg.Ocean.Half >= 400)
 end)
 
 return true

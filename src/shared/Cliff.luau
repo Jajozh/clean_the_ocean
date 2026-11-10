@@ -1,13 +1,11 @@
--- Чистый массив обрывов v6: три яруса неровных блоков севернее Lowland.MinZ, водопады, пальмы, пучки травы, лесенка.
--- Без Roblox API и без random: всё считается от cfg.Seed. Клетка (cx, cz) покрывает [cx*C, (cx+1)*C), ярус по z центра клетки.
--- Высота h = толщина над землёй (верх y = 2 + h); блоки: полосы по x шириной 3..8 клеток режутся по z на блоки глубиной 3..6.
+-- Чистый массив обрывов v7: высоты клеток, пальмы берутся из карты Config/IslandMap (цифра = ярус в шагах Step над землёй),
+-- водопады на самых резких южных уступах ярусов 2 и 3, пучки травы, лесенка. Без Roblox API и без random: шум только от cfg.Seed.
+-- Клетка (cx, cz) покрывает [cx*C, (cx+1)*C). Высота h = толщина над землёй (верх y = 2 + h).
 local Cliff = {}
 Cliff.__index = Cliff
 
 local GROUND_Y = 2
-local WIDTHS = { 4, 6, 7, 8, 8, 8, 8 } -- клетки, в сторону широких: меньше колонок
-local DEPTHS = { 3, 4, 4, 5, 6 }
-local PALMS = { [1] = 3, [2] = 4, [3] = 2, [0] = 3 } -- по ярусам, 0 = низина (сумма = Decor.Palms)
+local HEIGHT_CHARS = "123456789abc"
 
 local function hash(seed: number, n: number)
 	local v = math.sin(n * 12.9898 + seed * 78.233) * 43758.5453
@@ -20,106 +18,46 @@ function Cliff.new(cfg, shape)
 	return self
 end
 
-local function key(cx: number, cz: number)
-	return cz * 4096 + cx
-end
-
--- Ярус по z (центр клетки или точка): 1..3, земля севернее последнего яруса относится к нему; nil южнее Tiers[1].maxZ.
-function Cliff:_tier(z: number)
-	local tiers = self.cfg.Cliff.Tiers
-	if z >= tiers[1].maxZ then
+-- Ярус по высоте клетки: 1..3 по Tiers[i].maxH, nil для h = 0.
+function Cliff:_tierOfHeight(h: number)
+	if h <= 0 then
 		return nil
 	end
+	local tiers = self.cfg.Cliff.Tiers
 	for i, t in tiers do
-		if z >= t.minZ then
+		if h <= t.maxH then
 			return i
 		end
 	end
 	return #tiers
 end
 
--- Раскладка блоков (кэш): self._h[key] = h, self._blocks = { cx0, cx1, cz0, cz1, h, tier }.
-function Cliff:_build()
-	if self._blocks then
-		return
-	end
-	local C, cfg, shape = self.C, self.cfg, self.shape
-	local seed, step, tiers = cfg.Seed, cfg.Cliff.Step, cfg.Cliff.Tiers
-	local b = shape:bounds()
-	local x0, x1 = math.floor(b.minX / C), math.floor((b.maxX - 0.001) / C)
-	local rows = {} -- по ярусам: { z0, z1 }
-	for cz = math.floor(b.minZ / C), math.floor(b.maxZ / C) do
-		local t = self:_tier((cz + 0.5) * C)
-		if t then
-			rows[t] = rows[t] or { cz, cz }
-			rows[t][2] = cz
-		end
-	end
-	local hs, blocks, n = {}, {}, 0
-	local function pick(list, k)
-		n += 1
-		return list[1 + math.floor(hash(seed, n * 7 + k) * #list)]
-	end
-	for t, tier in tiers do
-		local r = rows[t]
-		local cx = x0
-		while cx <= x1 do
-			local w = math.min(pick(WIDTHS, 1), x1 - cx + 1)
-			local cz = r[1]
-			while cz <= r[2] do
-				local d = math.min(pick(DEPTHS, 2), r[2] - cz + 1)
-				local ban = {}
-				for z = cz, cz + d - 1 do
-					ban[hs[key(cx - 1, z)] or -1] = true
-				end
-				for x = cx, cx + w - 1 do
-					ban[hs[key(x, cz - 1)] or -1] = true
-				end
-				local ok = {}
-				for h = tier.minH, tier.maxH, step do
-					if not ban[h] then
-						table.insert(ok, h)
-					end
-				end
-				if #ok == 0 then
-					for h = tier.minH, tier.maxH, step do
-						if h ~= hs[key(cx - 1, cz)] then
-							table.insert(ok, h)
-						end
-					end
-				end
-				local h = pick(ok, 3)
-				local land = false
-				for z = cz, cz + d - 1 do
-					for x = cx, cx + w - 1 do
-						hs[key(x, z)] = h
-						land = land or shape:isLand(x, z)
-					end
-				end
-				if land then
-					table.insert(blocks, { cx0 = cx, cx1 = cx + w - 1, cz0 = cz, cz1 = cz + d - 1, h = h, tier = t })
-				end
-				cz += d
-			end
-			cx += w
-		end
-	end
-	self._hs, self._blocks = hs, blocks
-end
-
--- Блоки (кэш): { cx0, cx1, cz0, cz1, h, tier }; клетки вне суши внутри прямоугольника имеют height 0.
+-- Блоки (кэш): склеенные по вертикали колонки одинаковой ширины и высоты: { cx0, cx1, cz0, cz1, h, tier }.
 function Cliff:blocks()
-	self:_build()
-	return self._blocks
+	if self._blocks then
+		return self._blocks
+	end
+	local blocks, open = {}, {}
+	for _, c in self:columns() do
+		local k = c.cx0 .. "," .. c.cx1 .. "," .. c.h
+		local b = open[k]
+		if b and b.cz1 + 1 == c.cz then
+			b.cz1 = c.cz
+		else
+			b = { cx0 = c.cx0, cx1 = c.cx1, cz0 = c.cz, cz1 = c.cz, h = c.h, tier = self:_tierOfHeight(c.h) }
+			table.insert(blocks, b)
+			open[k] = b
+		end
+	end
+	self._blocks = blocks
+	return blocks
 end
 
--- Высота клетки над землёй: 0 на песке, в низине и вне суши; на ярусах кратна Step в диапазоне яруса.
+-- Высота клетки над землёй: 0 на песке, в низине и вне суши, иначе (номер цифры карты) * Step.
 function Cliff:height(cx: number, cz: number)
-	self:_build()
-	if not self.shape:isLand(cx, cz) then
-		return 0
-	end
-	return self._hs[key(cx, cz)] or 0
+	local ch = self.shape:char(cx, cz)
+	local n = if ch then string.find(HEIGHT_CHARS, ch, 1, true) else nil
+	return if n then n * self.cfg.Cliff.Step else 0
 end
 
 -- Склеенные по строке клетки одной высоты (кэш): { cz, cx0, cx1, h }, только h > 0, без пересечений.
@@ -179,12 +117,12 @@ function Cliff:waterfalls()
 		local tier = n + 1
 		local best, bestScore
 		for cz = math.floor(b.minZ / C), math.floor(b.maxZ / C) do
-			if self:_tier((cz + 0.5) * C) == tier then
+			do
 				for cx0 = math.floor(b.minX / C), math.floor(b.maxX / C) do
 					local h = self:height(cx0, cz)
 					local drop = math.min(h - self:height(cx0, cz + 1), h - self:height(cx0 + 1, cz + 1))
 					local x, z = (cx0 + 1) * C, (cz + 1) * C - 1
-					if h > 0 and self:height(cx0 + 1, cz) == h and drop > 0 and math.abs(x) <= 200 and self:_bodyDist(x, z) >= 24 then
+					if self:_tierOfHeight(h) == tier and self:height(cx0 + 1, cz) == h and drop > 0 and math.abs(x) <= 200 and self:_bodyDist(x, z) >= 24 then
 						local far = true
 						for _, o in out do
 							far = far and (x - o.x) ^ 2 + (z - o.z) ^ 2 >= 40 * 40
@@ -204,56 +142,24 @@ function Cliff:waterfalls()
 	return out
 end
 
--- Пальмы: PALMS по ярусам 1/2/3 (y = верх блока) и в низине (y = 2, tier 0). Жадный отбор: зазор 9, не ближе 8 до тел
--- и лесенки, только трава. Всего Decor.Palms.
+-- Пальмы из карты: x, z, height как в карте, y = верх клетки, lean от Seed, tier по высоте клетки (0 в низине).
 function Cliff:palms()
 	if self._palms then
 		return self._palms
 	end
-	local C, seed, cfg = self.C, self.cfg.Seed, self.cfg
-	local b, tiers = self.shape:bounds(), cfg.Cliff.Tiers
-	local stairs = self:stairs()
+	local C, seed = self.C, self.cfg.Seed
 	local out = {}
-	local n = 0
-	for _, t in { 3, 2, 1, 0 } do
-		local z0, z1
-		if t == 0 then
-			z0, z1 = cfg.Lowland.MinZ + 2, cfg.Decor.WallZ - 6
-		else
-			z0, z1 = if t == 3 then b.minZ + 4 else tiers[t].minZ, tiers[t].maxZ - 2
-		end
-		local got = 0
-		for _ = 1, 4000 do
-			if got >= PALMS[t] then
-				break
-			end
-			n += 1
-			local x = b.minX + 8 + hash(seed, n * 3 + 5000) * (b.maxX - b.minX - 16)
-			local z = z0 + hash(seed, n * 3 + 5001) * (z1 - z0)
-			local cx, cz = math.floor(x / C), math.floor(z / C)
-			-- не на самом ребре клетки: ступень рядом могла бы оставить ствол в воздухе
-			x = (cx + 0.5) * C + (x / C - cx - 0.5) * (C - 1.2)
-			z = (cz + 0.5) * C + (z / C - cz - 0.5) * (C - 1.2)
-			local h = self:height(cx, cz)
-			local ok = self.shape:kind(cx, cz) == "grass" and (h > 0) == (t > 0) and (t == 0 or self:_tier(z) == t) and self:_bodyDist(x, z) >= 8
-			for _, s in stairs do
-				ok = ok and (x - s.x) ^ 2 + (z - s.z) ^ 2 >= 8 * 8
-			end
-			for _, q in out do
-				ok = ok and (x - q.x) ^ 2 + (z - q.z) ^ 2 >= 9 * 9
-			end
-			if ok then
-				got += 1
-				table.insert(out, {
-					x = x,
-					y = GROUND_Y + h,
-					z = z,
-					height = 14 + math.floor(hash(seed, n * 3 + 5002) * 13),
-					lean = 0.35 * hash(seed, n * 3 + 5003),
-					tier = t,
-				})
-			end
-		end
+	for n, p in self.shape.map.palms do
+		local cx, cz = math.floor(p.x / C), math.floor(p.z / C)
+		local h = self:height(cx, cz)
+		table.insert(out, {
+			x = p.x,
+			y = GROUND_Y + h,
+			z = p.z,
+			height = p.height,
+			lean = 0.35 * hash(seed, n * 3 + 5003),
+			tier = self:_tierOfHeight(h) or 0,
+		})
 	end
 	self._palms = out
 	return out
