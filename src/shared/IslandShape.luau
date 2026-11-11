@@ -1,5 +1,5 @@
--- Чистая форма острова v7: суша, песок/трава и ярусы берутся из карты Config/IslandMap (трассировка картинки), пляж, стена по линии.
--- Без Roblox API и без random. Карта кончается на северной кромке Swim, поэтому пляж-полоса прямая.
+-- Чистая форма острова v8: суша (песок/трава) берётся из карты Config/IslandMap (трассировка картинки), пляж опускается от рваной кромки, стена по линии.
+-- Без Roblox API и без random. Суша не заходит в Swim, бухты между кромкой и Swim считаются плавательной водой.
 local IslandShape = {}
 IslandShape.__index = IslandShape
 
@@ -34,7 +34,7 @@ function IslandShape.new(cfg, layout, map)
 		local cz = cz0 + j - 1
 		for i = 1, #row do
 			local ch, cx = string.sub(row, i, i), cx0 + i - 1
-			if ch ~= "~" and (cz + 1) * C <= swim.minZ then
+			if ch ~= "~" then
 				local k = key(cx, cz)
 				land[k], chars[k] = true, ch
 				table.insert(list, { cx, cz })
@@ -47,10 +47,40 @@ function IslandShape.new(cfg, layout, map)
 	self.cfg, self.layout, self.C, self.map = cfg, layout, C, map
 	self._land, self._chars, self._list, self._swim = land, chars, list, swim
 	self._bounds = { minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ }
+
+	-- Расстояние до воды в клетках (8 соседей), только до Beach.Length: от всех клеток воды волной.
+	local reach = math.ceil(cfg.Beach.Length / C) + 1
+	local dist, front = {}, {}
+	for _, c in list do
+		for dx = -1, 1 do
+			for dz = -1, 1 do
+				if not land[key(c[1] + dx, c[2] + dz)] and not dist[key(c[1], c[2])] then
+					dist[key(c[1], c[2])] = 1
+					table.insert(front, c)
+				end
+			end
+		end
+	end
+	for d = 2, reach do
+		local nextFront = {}
+		for _, c in front do
+			for dx = -1, 1 do
+				for dz = -1, 1 do
+					local nx, nz = c[1] + dx, c[2] + dz
+					if land[key(nx, nz)] and not dist[key(nx, nz)] then
+						dist[key(nx, nz)] = d
+						table.insert(nextFront, { nx, nz })
+					end
+				end
+			end
+		end
+		front = nextFront
+	end
+	self._dist = dist
 	return self
 end
 
--- Символ карты клетки: "S" песок, "g" низина, "1".."c" ярус; nil вне суши.
+-- Символ карты клетки: "S" песок, "g" трава; nil вне суши.
 function IslandShape:char(cx: number, cz: number)
 	if cx < LO or cx > HI or cz < LO or cz > HI then
 		return nil
@@ -95,19 +125,31 @@ function IslandShape:runs()
 	return runs
 end
 
--- Верх суши: 2 на ровной суше, в полосе пляжа плавно вниз до 2 - Drop (зависит только от строки).
+-- Верх суши: 2 вдали от воды, у кромки (клетка рядом с водой) 2 - Drop, между ними линейно по расстоянию до воды.
 function IslandShape:groundY(cx: number, cz: number)
-	local beach, start = self.cfg.Beach, self._swim.minZ - self.cfg.Beach.Length
-	local t = math.clamp(((cz + 0.5) * self.C - start) / beach.Length, 0, 1)
-	return GROUND_Y - beach.Drop * t
+	local beach = self.cfg.Beach
+	local d = self._dist[key(cx, cz)]
+	if not d then
+		return GROUND_Y
+	end
+	return GROUND_Y - beach.Drop * math.clamp(1 - (d - 1) * self.C / beach.Length, 0, 1)
 end
 
--- Невидимая стена: ряд клеток по линии z = Decor.WallZ и клетки у чужой воды (не Swim) южнее неё.
+-- Вода, где можно плавать: не суша, |x| <= Swim.HalfWidth и z не севернее NorthZ - 40 клеток (бухты между кромкой и Swim).
+function IslandShape:isSwimWater(cx: number, cz: number)
+	if self:isLand(cx, cz) then
+		return false
+	end
+	local s, x, z = self.cfg.Swim, (cx + 0.5) * self.C, (cz + 0.5) * self.C
+	return math.abs(x) <= s.HalfWidth and z >= s.NorthZ - 40 * self.C
+end
+
+-- Невидимая стена: ряд клеток по линии z = Decor.WallZ и клетки у чужой воды (не плавательной) южнее неё.
 function IslandShape:barrierCells()
 	if self._barrier then
 		return self._barrier
 	end
-	local C, s = self.C, self._swim
+	local C = self.C
 	local wallRow = math.floor(self.cfg.Decor.WallZ / C)
 	local out = {}
 	for _, c in self._list do
@@ -116,11 +158,8 @@ function IslandShape:barrierCells()
 		if cz > wallRow then
 			for dx = -1, 1 do
 				for dz = -1, 1 do
-					if not self:isLand(cx + dx, cz + dz) then
-						local x, z = (cx + dx + 0.5) * C, (cz + dz + 0.5) * C
-						if not (x >= s.minX and x <= s.maxX and z >= s.minZ and z <= s.maxZ) then
-							wall = true
-						end
+					if not self:isLand(cx + dx, cz + dz) and not self:isSwimWater(cx + dx, cz + dz) then
+						wall = true
 					end
 				end
 			end

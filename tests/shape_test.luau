@@ -1,4 +1,4 @@
--- Контракт формы острова v7 (из Config/IslandMap): песок под базами, трава, Swim южнее суши, прямой пляж, стена z = Decor.WallZ. Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
+-- Контракт формы острова v8 (из Config/IslandMap): песок под базами, плоская трава, рваная кромка, Swim южнее суши, бухты, стена z = Decor.WallZ. Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local Layout = require("../src/shared/Layout")
@@ -10,7 +10,6 @@ local layout = Layout.new(cfg)
 local shape = IslandShape.new(cfg, layout)
 local C = cfg.Cell
 local WALL_Z = cfg.Decor.WallZ
-local BEACH0 = cfg.Swim.NorthZ - cfg.Beach.Length -- начало пляжа
 local WATER_Y = -2
 
 local function cellOf(v: number)
@@ -70,7 +69,7 @@ local function mapChar(cx: number, cz: number)
 	return string.sub(map.rows[j], i, i)
 end
 
-test("shape: deterministic, land is exactly the map (minus anything at or south of Swim)", function()
+test("shape: deterministic, land is exactly the map", function()
 	local again = IslandShape.new(cfg, layout)
 	local n = 0
 	for cz = map.originZ // C - 2, map.originZ // C + #map.rows + 2 do
@@ -80,7 +79,7 @@ test("shape: deterministic, land is exactly the map (minus anything at or south 
 			n += if shape:isLand(cx, cz) then 1 else 0
 		end
 	end
-	assert(n == landCount() and n > 4000, "land cells " .. n)
+	assert(n == landCount() and n > 3000, "land cells " .. n)
 end)
 
 test("shape: kind is sand where the map says S (incl. the whole sandRect), grass on other land, nil on water", function()
@@ -98,10 +97,10 @@ test("shape: kind is sand where the map says S (incl. the whole sandRect), grass
 			end
 		end
 	end)
-	assert(nSand > 1500 and nGrass > 3000, nSand .. " sand, " .. nGrass .. " grass")
+	assert(nSand > 1500 and nGrass > 1000, nSand .. " sand, " .. nGrass .. " grass")
 end)
 
-test("shape: sand beach is >= 380 wide and >= 80 deep ending at Swim, sandRect and WallZ agree, lowland north of the sand is grass", function()
+test("shape: sand beach is >= 380 wide and >= 80 deep, sandRect and WallZ agree, lowland north of the sand is grass", function()
 	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
 	eachCell(function(cx, cz)
 		if shape:kind(cx, cz) == "sand" then
@@ -110,49 +109,63 @@ test("shape: sand beach is >= 380 wide and >= 80 deep ending at Swim, sandRect a
 		end
 	end)
 	assert(x1 - x0 >= 380, "sand width " .. (x1 - x0))
-	assert(z1 - z0 >= 80 and z1 == cfg.Swim.NorthZ, "sand depth " .. (z1 - z0))
+	assert(z1 - z0 >= 80, "sand depth " .. (z1 - z0))
 	assert(cfg.Sand.MinZ == WALL_Z)
 	for cz = cellOf(WALL_Z) - 3, cellOf(WALL_Z) - 1 do
 		assert(shape:kind(0, cz) == "grass", "row north of the sand " .. cz)
 	end
 end)
 
-test("shape: swim zone is south of the land, no overlap, adjoins the beach", function()
+test("shape: no land in the swim zone, bay water inside the swim width is swim water", function()
 	local w = layout:swim()
+	local bays = 0
 	eachCell(function(cx, cz)
 		if shape:isLand(cx, cz) then
-			assert(center(cz) < w.minZ, ("land in or south of the swim zone at %d,%d"):format(cx, cz))
+			assert(not (center(cx) >= w.minX and center(cx) <= w.maxX and center(cz) >= w.minZ), ("land in the swim zone at %d,%d"):format(cx, cz))
+			assert(not shape:isSwimWater(cx, cz))
+		elseif math.abs(center(cx)) <= cfg.Swim.HalfWidth and center(cz) > WALL_Z then
+			assert(shape:isSwimWater(cx, cz), ("water is not swim water at %d,%d"):format(cx, cz))
+			bays += 1
 		end
 	end)
-	assert(shape:bounds().maxZ == w.minZ, "island south edge is not the swim north edge")
-	for x = w.minX + C / 2, w.maxX - C / 2, C do
-		assert(landAt(x, w.minZ - C / 2), "gap between the beach and swim at x=" .. x)
-		assert(not landAt(x, w.minZ + C / 2))
-	end
+	assert(bays > 0)
 end)
 
-test("shape: island is 480..620 wide and 240..340 deep, centred on x = 0", function()
+test("shape: island is 400..700 wide and 100..200 deep, centred on x = 0", function()
 	local b = shape:bounds()
-	assert(b.maxX - b.minX >= 480 and b.maxX - b.minX <= 620, "width " .. (b.maxX - b.minX))
-	assert(b.maxZ - b.minZ >= 240 and b.maxZ - b.minZ <= 340, "depth " .. (b.maxZ - b.minZ))
+	assert(b.maxX - b.minX >= 400 and b.maxX - b.minX <= 700, "width " .. (b.maxX - b.minX))
+	assert(b.maxZ - b.minZ >= 100 and b.maxZ - b.minZ <= 200, "depth " .. (b.maxZ - b.minZ))
 	assert(math.abs(b.minX + b.maxX) <= 120, "off centre")
 end)
 
-test("groundY: 2 on flat land, beach strip slopes smoothly below the water", function()
+test("groundY: 2 away from water, falls with the distance to the shore, shore cells end below the water", function()
 	assert(cfg.Beach.Length == 32 and cfg.Beach.Drop >= 6)
-	for cz = cellOf(BEACH0) - 3, cellOf(BEACH0) - 1 do
-		assert(shape:groundY(0, cz) == 2, "not flat before the beach")
-	end
-	assert(shape:groundY(0, cellOf(shape:bounds().minZ)) == 2)
-	local prev = 2
-	for cz = cellOf(BEACH0), cellOf(cfg.Swim.NorthZ) - 1 do
-		local y = shape:groundY(0, cz)
-		assert(y <= prev, "beach goes up at row " .. cz)
-		assert(prev - y <= 1.5 + 1e-9, "step too big at row " .. cz)
-		prev = y
-	end
-	assert(prev < WATER_Y, "beach does not end below the water: " .. prev)
-	assert(prev >= 2 - cfg.Beach.Drop - 1e-9)
+	local deep, low = 0, 0
+	eachCell(function(cx, cz)
+		if shape:isLand(cx, cz) then
+			local y = shape:groundY(cx, cz)
+			assert(y <= 2 and y >= 2 - cfg.Beach.Drop - 1e-9)
+			local water = false
+			for dx = -1, 1 do
+				for dz = -1, 1 do
+					water = water or not shape:isLand(cx + dx, cz + dz)
+				end
+			end
+			if water then
+				assert(y < WATER_Y, "shore cell above the water " .. cx .. "," .. cz)
+				low += 1
+			end
+			-- neighbours differ by at most 1.5 studs: smooth
+			for _, d in { { 1, 0 }, { 0, 1 } } do
+				if shape:isLand(cx + d[1], cz + d[2]) then
+					assert(math.abs(shape:groundY(cx + d[1], cz + d[2]) - y) <= 1.5 + 1e-9, "step too big at " .. cx .. "," .. cz)
+				end
+			end
+			deep += if y == 2 then 1 else 0
+		end
+	end)
+	assert(low > 100 and deep > 1000, low .. " shore cells, " .. deep .. " flat cells")
+	assert(shape:groundY(0, cellOf(cfg.Hub.z)) == 2, "hub is not flat")
 end)
 
 local function sandAt(x: number, z: number)
@@ -177,15 +190,16 @@ test("shape: hub, base corners, spawns and hub buildings are on sand", function(
 	end
 end)
 
-test("shape: walking forward from a spawn stays on land until the swim zone", function()
+test("shape: walking forward from a spawn reaches swim water over land", function()
 	for i = 1, cfg.MaxPlayers do
 		local s, f = layout:spawnPosition(i), layout:baseFront(i)
 		local d = 0
-		while not inSwim(s.x + f.x * d, s.z + f.z * d) do
-			assert(landAt(s.x + f.x * d, s.z + f.z * d), ("base %d: water that is not the swim zone, %d studs ahead"):format(i, d))
+		while landAt(s.x + f.x * d, s.z + f.z * d) do
 			d += 1
 			assert(d < 200)
 		end
+		assert(shape:isSwimWater(cellOf(s.x + f.x * d), cellOf(s.z + f.z * d)), ("base %d: water ahead is not swim water"):format(i))
+		assert(d <= cfg.MaxWalkToWater, ("base %d: water %d studs ahead"):format(i, d))
 	end
 end)
 
@@ -231,7 +245,7 @@ test("runs: carry kind equal to shape:kind, runs never mix kinds", function()
 end)
 
 test("runs: merged, so far fewer parts than cells", function()
-	assert(#shape:runs() * 10 < landCount())
+	assert(#shape:runs() * 4 < landCount())
 end)
 
 test("barrier: cells are land, away from spawns, none on the beach front", function()
@@ -274,7 +288,7 @@ test("barrier: playable land is sealed (8-neighbour flood from the hub), north l
 							table.insert(queue, { nx, nz })
 						end
 					else
-						assert(inSwim(center(nx), center(nz)), ("playable land borders foreign water at %d,%d"):format(cx, cz))
+						assert(shape:isSwimWater(nx, nz), ("playable land borders foreign water at %d,%d"):format(cx, cz))
 					end
 				end
 			end
@@ -284,8 +298,6 @@ test("barrier: playable land is sealed (8-neighbour flood from the hub), north l
 		local s = layout:spawnPosition(i)
 		assert(seen[cellOf(s.x) .. "," .. cellOf(s.z)], "spawn " .. i .. " is not reachable from the hub")
 	end
-	local w = layout:swim()
-	assert(seen[cellOf(0) .. "," .. (cellOf(w.minZ) - 1)], "beach centre is not reachable")
 	assert(n > 1000, "playable area is tiny: " .. n)
 end)
 
