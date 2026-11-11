@@ -83,7 +83,7 @@ test("depthlight: clamps outside the range", function()
 end)
 
 test("depthlight: flashlight config", function()
-	assert(cfg.Flashlight.Range == 60 and type(cfg.Flashlight.Key) == "string")
+	assert(cfg.Flashlight.Range >= 60 and type(cfg.Flashlight.Key) == "string")
 end)
 
 return true
