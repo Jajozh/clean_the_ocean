@@ -155,28 +155,15 @@ test("light: formula reproduces the level feel: level 2 floor ~1% sun (ambient ~
 	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
 end)
 
--- Видимый конус света в воде: стопка тонких полупрозрачных дисков вдоль оси, радиус растёт линейно (диск i шириной ровно в шаг, без зазоров).
-test("cone: discs along the axis, straight cone from ConeStart to range * ConeLength, no gaps", function()
-	local n = 24
-	local discs = DepthLight.coneDiscs(95, 34, n)
-	assert(#discs == n)
-	local k = math.tan(math.rad(math.min(34, DepthLight.shaftAngle) / 2))
-	assert(DepthLight.shaftAngle <= 12, "the visible shaft must be a narrow beam, not a wide disc")
-	assert(discs[1].dist >= 3, "the cone must start away from the eyes (no near-plane clipping)")
-	assert(math.abs(discs[n].dist - 95 * DepthLight.coneLength) < 1e-6)
-	for i = 1, n do
-		assert(math.abs(discs[i].radius / discs[i].dist - k) < 1e-6, "not a straight cone")
-		if i > 1 then
-			assert(discs[i].dist > discs[i - 1].dist)
-			assert(math.abs(discs[i].thickness - (discs[i].dist - discs[i - 1].dist)) < 1e-6, "gap between discs")
-		end
-	end
-	assert(DepthLight.coneDiscs(95, 6, n)[n].radius < discs[n].radius, "narrower than the shaft angle -> narrower shaft")
-	-- свет рассеивается и затухает вдоль луча: у источника ярче, к концу исчезает (без жёсткого круга при взгляде сзади)
-	assert(discs[1].transparency <= 0.96 and discs[n].transparency >= 0.999, "beam must fade out along the axis")
-	for i = 2, n do
-		assert(discs[i].transparency >= discs[i - 1].transparency, "beam gets brighter along the axis")
-	end
+-- Видимый луч в воде: мягкий поток крупных слабых частиц (встроенная мягкая текстура) вдоль оси лампы, без жёстких краёв.
+test("beam: soft particle stream reaches 0.8 * range, spreads like a narrow cone, no hard-edged geometry", function()
+	local b = DepthLight.particleBeam(95, 34)
+	assert(math.abs(b.speed * b.lifetime - 95 * 0.8) < 1e-6, "stream must end at 0.8 * range")
+	assert(b.lifetime >= 0.4 and b.lifetime <= 1.2)
+	assert(b.spread > 0 and b.spread <= 14, "visible beam must be narrower than the light cone")
+	assert(b.size1 > b.size0 and b.size0 >= 0.5, "puffs grow along the beam")
+	assert(DepthLight.particleBeam(95, 6).spread < b.spread, "narrower than the shaft angle -> narrower stream")
+	assert((DepthLight :: any).coneDiscs == nil, "the disc cone is gone")
 end)
 
 return true

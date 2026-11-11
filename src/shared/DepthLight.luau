@@ -38,22 +38,19 @@ function DepthLight.tintBrightness(brightness: number): number
 	return (brightness - 1) * 0.1
 end
 
--- Видимый конус света в воде: диски вдоль оси лампы. ConeLength = доля дальности, ConeStart = отступ от глаз в студах.
-DepthLight.coneLength = 0.8
-DepthLight.coneStart = 3
-DepthLight.shaftAngle = 10 -- видимый луч уже самого конуса света: тонкий шлейф вперёд, а не круг перед глазами
+-- Видимый луч в воде: мягкий поток частиц вдоль оси лампы (LockedToPart: луч жёсткий, не отстаёт при повороте).
+-- spread = угол разброса, не шире SHAFT градусов (тонкий шлейф вперёд); частицы дорастают до 0.8 * дальности.
+local SHAFT = 12
 
-function DepthLight.coneDiscs(range: number, angleDeg: number, n: number)
-	local from, to = DepthLight.coneStart, range * DepthLight.coneLength
-	local step, k = (to - from) / (n - 1), math.tan(math.rad(math.min(angleDeg, DepthLight.shaftAngle) / 2))
-	local list = {}
-	for i = 1, n do
-		local dist = from + step * (i - 1)
-		local along = (i - 1) / (n - 1)
-		-- яркость падает квадратично к концу: у лампы заметно, на конце 0 (мягкий край, не диск)
-		list[i] = { dist = dist, radius = dist * k, thickness = step, transparency = 1 - 0.06 * (1 - along) ^ 2 }
-	end
-	return list
+function DepthLight.particleBeam(range: number, angleDeg: number)
+	local lifetime = 0.7
+	return {
+		lifetime = lifetime,
+		speed = range * 0.8 / lifetime,
+		spread = math.min(angleDeg, SHAFT),
+		size0 = 1.5,
+		size1 = math.max(4, range * 0.06),
+	}
 end
 
 return DepthLight
