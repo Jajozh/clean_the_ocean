@@ -6,53 +6,44 @@ function Layout.new(cfg)
 	return setmetatable({ cfg = cfg }, Layout)
 end
 
--- Фокус F далеко на юге: к нему базы слегка развёрнуты.
-function Layout:focus()
-	local cfg = self.cfg
-	return { x = cfg.Hub.x, z = cfg.Hub.z + cfg.Arc.R }
-end
-
 function Layout:swim()
 	local s = self.cfg.Swim
 	return { minX = -s.HalfWidth, maxX = s.HalfWidth, minZ = s.NorthZ, maxZ = s.NorthZ + s.Length }
 end
 
--- Угол базы i, радианы (от направления на юг, к +X).
-local function angle(self, i: number)
-	local cfg = self.cfg
-	assert(i >= 1 and i <= cfg.MaxPlayers and i % 1 == 0, "base index out of range")
-	return math.rad(cfg.Arc.Angles[i])
+local function check(self, i: number)
+	assert(i >= 1 and i <= self.cfg.MaxPlayers and i % 1 == 0, "base index out of range")
 end
 
+-- Базы строго в ряд, лицом к югу (+Z): без поворота, локальные оси = мировые.
 function Layout:baseYaw(i: number)
-	return -angle(self, i)
+	check(self, i)
+	return 0
 end
 
 function Layout:baseFront(i: number)
-	local a = angle(self, i)
-	return { x = -math.sin(a), z = math.cos(a) }
+	check(self, i)
+	return { x = 0, z = 1 }
 end
 
 function Layout:basePosition(i: number)
-	local a, f = angle(self, i), self:focus()
-	local R = self.cfg.Arc.R
-	return { x = f.x + R * math.sin(a), y = 0, z = f.z - R * math.cos(a) }
+	check(self, i)
+	return { x = self.cfg.Row.X[i], y = 0, z = self.cfg.Row.Z }
 end
 
 function Layout:baseSlots()
 	return self.cfg.Slots
 end
 
--- Локальный x идёт вправо = (front.z, -front.x), z вперёд = front.
 function Layout:slotWorldPosition(i: number, slot)
-	local p, f = self:basePosition(i), self:baseFront(i)
-	return { x = p.x + slot.x * f.z + slot.z * f.x, y = 0, z = p.z - slot.x * f.x + slot.z * f.z }
+	local p = self:basePosition(i)
+	return { x = p.x + slot.x, y = 0, z = p.z + slot.z }
 end
 
+-- Спавн по центру ширины базы, SpawnOffset перед передним краем.
 function Layout:spawnPosition(i: number)
-	local p, f = self:basePosition(i), self:baseFront(i)
-	local d = self.cfg.Base.Depth / 2 + self.cfg.SpawnOffset
-	return { x = p.x + f.x * d, y = 0, z = p.z + f.z * d }
+	local p = self:basePosition(i)
+	return { x = p.x, y = 0, z = p.z + self.cfg.Base.Depth / 2 + self.cfg.SpawnOffset }
 end
 
 function Layout:hubBuildings()

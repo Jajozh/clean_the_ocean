@@ -1,4 +1,4 @@
--- Контракт раскладки v4: ряд баз пологой дугой лицом к югу, Swim южнее суши. Layout не использует Roblox API.
+-- Контракт раскладки v9: ряд баз строго в линию лицом к югу, Swim южнее суши. Layout не использует Roblox API.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local Layout = require("../src/shared/Layout")
@@ -58,32 +58,21 @@ local function count(slotType: string)
 	return n
 end
 
-local function focus()
-	return { x = cfg.Hub.x, z = cfg.Hub.z + cfg.Arc.R }
-end
-
 local function inSwim(x: number, z: number)
 	local w = layout:swim()
 	return x >= w.minX and x <= w.maxX and z >= w.minZ and z <= w.maxZ
 end
 
-test("bases: on the arc around F at the configured angles", function()
-	local f = focus()
-	assert(#cfg.Arc.Angles == cfg.MaxPlayers)
+test("bases: one straight row, x from Row.X, ascending", function()
+	assert(#cfg.Row.X == cfg.MaxPlayers)
 	for i = 1, cfg.MaxPlayers do
 		local p = layout:basePosition(i)
-		local a = math.rad(cfg.Arc.Angles[i])
-		assert(math.abs(p.x - (f.x + cfg.Arc.R * math.sin(a))) < EPS, "x of base " .. i)
-		assert(math.abs(p.z - (f.z - cfg.Arc.R * math.cos(a))) < EPS, "z of base " .. i)
-		assert(p.y == 0)
+		assert(p.x == cfg.Row.X[i] and p.z == cfg.Row.Z and p.y == 0, "base " .. i)
+		if i > 1 then
+			assert(p.x > layout:basePosition(i - 1).x, "bases are not ordered left to right")
+		end
 	end
-end)
-
-test("bases: arc is symmetric around the hub axis", function()
-	for i = 1, cfg.MaxPlayers do
-		local a, b = layout:basePosition(i), layout:basePosition(cfg.MaxPlayers + 1 - i)
-		assert(math.abs((a.x - cfg.Hub.x) + (b.x - cfg.Hub.x)) < EPS and math.abs(a.z - b.z) < EPS)
-	end
+	assert(cfg.Row.X[1] == -104 and cfg.Row.X[2] == -50 and cfg.Row.X[3] == 50 and cfg.Row.X[4] == 104)
 end)
 
 test("bases: index out of range is rejected", function()
@@ -91,22 +80,10 @@ test("bases: index out of range is rejected", function()
 	assert(not pcall(layout.basePosition, layout, cfg.MaxPlayers + 1))
 end)
 
-test("bases: front is a unit vector pointing at F (focus is the turning point of the bases)", function()
-	local f = focus()
+test("bases: yaw 0, front = +Z (south)", function()
 	for i = 1, cfg.MaxPlayers do
-		local p, fr = layout:basePosition(i), layout:baseFront(i)
-		assert(math.abs(fr.x * fr.x + fr.z * fr.z - 1) < EPS)
-		local dx, dz = f.x - p.x, f.z - p.z
-		local len = math.sqrt(dx * dx + dz * dz)
-		assert(math.abs(fr.x * dx / len + fr.z * dz / len - 1) < EPS, "base " .. i .. " does not face F")
-	end
-end)
-
-test("bases: yaw = -angle turns local +Z into the front (Roblox CFrame.Angles(0, yaw, 0))", function()
-	for i = 1, cfg.MaxPlayers do
-		local fr, yaw = layout:baseFront(i), layout:baseYaw(i)
-		assert(math.abs(yaw + math.rad(cfg.Arc.Angles[i])) < EPS)
-		assert(math.abs(math.sin(yaw) - fr.x) < EPS and math.abs(math.cos(yaw) - fr.z) < EPS)
+		local fr = layout:baseFront(i)
+		assert(layout:baseYaw(i) == 0 and fr.x == 0 and fr.z == 1)
 	end
 end)
 
@@ -158,18 +135,9 @@ test("swim: south of every base and spawn", function()
 	end
 end)
 
-test("row: 4 bases left to right, flat arc, ~250 studs, hub between the middle ones", function()
-	for i = 1, cfg.MaxPlayers - 1 do
-		assert(layout:basePosition(i).x < layout:basePosition(i + 1).x, "bases are not ordered left to right")
-	end
-	local first, last = layout:basePosition(1), layout:basePosition(cfg.MaxPlayers)
-	local len = last.x - first.x + cfg.Base.Width
+test("row: length ~250 studs", function()
+	local len = layout:basePosition(cfg.MaxPlayers).x - layout:basePosition(1).x + cfg.Base.Width
 	assert(len >= 230 and len <= 290, "row length " .. len)
-	for i = 1, cfg.MaxPlayers do
-		local f = layout:baseFront(i)
-		assert(f.z > 0.98, "base " .. i .. " does not face south")
-	end
-	assert(math.abs(first.z - layout:basePosition(2).z) > 1, "row is a straight line, not an arc")
 end)
 
 test("swim: no base corner, spawn or hub building is in the water", function()
@@ -248,24 +216,21 @@ test("slots: aquarium at the back centre, recycler front-left of the showcases",
 	assert(map.Recycler.x < 0 and map.Recycler.z > maxZ)
 end)
 
-test("slotWorldPosition: base centre + x * right + z * front", function()
+test("slotWorldPosition: base centre + local offset (no rotation)", function()
 	local map = slotsByName()
 	for i = 1, cfg.MaxPlayers do
-		local p, f = layout:basePosition(i), layout:baseFront(i)
+		local p = layout:basePosition(i)
 		for _, name in { "Recycler", "Showcase1", "Button8" } do
 			local s, w = map[name], layout:slotWorldPosition(i, map[name])
-			assert(math.abs(w.x - (p.x + s.x * f.z + s.z * f.x)) < EPS, name .. " x, base " .. i)
-			assert(math.abs(w.z - (p.z - s.x * f.x + s.z * f.z)) < EPS, name .. " z, base " .. i)
-			assert(w.y == 0)
+			assert(w.x == p.x + s.x and w.z == p.z + s.z and w.y == 0, name .. ", base " .. i)
 		end
 	end
 end)
 
-test("spawn: in front of the base, SpawnOffset past its front edge", function()
+test("spawn: centred in front of the base, SpawnOffset past its front edge", function()
 	for i = 1, cfg.MaxPlayers do
-		local p, f, s = layout:basePosition(i), layout:baseFront(i), layout:spawnPosition(i)
-		local d = cfg.Base.Depth / 2 + cfg.SpawnOffset
-		assert(math.abs(s.x - (p.x + f.x * d)) < EPS and math.abs(s.z - (p.z + f.z * d)) < EPS and s.y == 0)
+		local p, s = layout:basePosition(i), layout:spawnPosition(i)
+		assert(s.x == p.x and s.z == p.z + cfg.Base.Depth / 2 + cfg.SpawnOffset and s.y == 0)
 	end
 end)
 
