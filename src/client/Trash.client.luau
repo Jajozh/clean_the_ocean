@@ -111,30 +111,14 @@ local function refresh()
 	end
 end
 
--- HUD
-local gui = Instance.new("ScreenGui")
-gui.Name = "TrashHud"
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
-local hud = Instance.new("TextLabel")
-hud.Size = UDim2.new(0, 300, 0, 50)
-hud.Position = UDim2.new(0.5, -150, 0, 10)
-hud.BackgroundTransparency = 0.4
-hud.BackgroundColor3 = Color3.new(0, 0, 0)
-hud.TextColor3 = Color3.new(1, 1, 1)
-hud.Font = Enum.Font.GothamBold
-hud.TextSize = 20
-hud.Parent = gui
-
+-- Мешок для HUD: атрибуты игрока.
 local bag, bagSize = 0, cfg.BagSize
-local waterTime = 0
-local function renderHud()
-	local t = math.floor(waterTime)
-	hud.Text = string.format("Мешок %d/%d\nв воде %02d:%02d", bag, bagSize, t // 60, t % 60)
+local function publish()
+	player:SetAttribute("BagCount", bag)
+	player:SetAttribute("BagSize", bagSize)
 end
-renderHud()
+publish()
 
-local fullPrinted = false
 bagUpdate.OnClientEvent:Connect(function(newBag: number, size: number, collectedId: number?)
 	bag, bagSize = newBag, size
 	if collectedId then
@@ -143,13 +127,7 @@ bagUpdate.OnClientEvent:Connect(function(newBag: number, size: number, collected
 	else
 		table.clear(pending) -- отказ или сброс: возвращаем предсказанные детали
 	end
-	if bag >= bagSize and not fullPrinted then
-		fullPrinted = true
-		print(string.format("[Trash] bag full after %.1f s in water", waterTime))
-	elseif bag < bagSize then
-		fullPrinted = false
-	end
-	renderHud()
+	publish()
 	refresh()
 end)
 
@@ -175,18 +153,8 @@ end
 ContextActionService:BindAction("CollectTrash", collect, true, Enum.KeyCode.E)
 ContextActionService:SetTitle("CollectTrash", "E")
 
--- Цикл: пересчёт деталей и таймер воды раз в REFRESH.
-local last = os.clock()
+-- Цикл: пересчёт деталей раз в REFRESH.
 while true do
 	task.wait(REFRESH)
-	local now = os.clock()
-	local pos = rootPos()
-	if pos and pos.Y < cfg.SurfaceY then
-		waterTime += now - last
-	elseif waterTime > 0 then
-		waterTime = 0
-	end
-	last = now
-	renderHud()
 	refresh()
 end

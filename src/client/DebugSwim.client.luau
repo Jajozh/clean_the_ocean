@@ -13,7 +13,7 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local function button(text: string, x: number): TextButton
 	local b = Instance.new("TextButton")
 	b.Size = UDim2.fromOffset(44, 44)
-	b.Position = UDim2.new(1, -200 + x, 1, -150)
+	b.Position = UDim2.new(0, 10 + x, 0.5, 0)
 	b.BackgroundColor3 = Color3.fromRGB(30, 50, 80)
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.TextScaled = true
@@ -24,7 +24,7 @@ end
 
 local label = Instance.new("TextLabel")
 label.Size = UDim2.fromOffset(100, 44)
-label.Position = UDim2.new(1, -200 + 48, 1, -150)
+label.Position = UDim2.new(0, 10 + 48, 0.5, 0)
 label.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
 label.TextColor3 = Color3.new(1, 1, 1)
 label.TextScaled = true
