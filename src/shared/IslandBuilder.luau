@@ -316,19 +316,19 @@ local function buildSpawns(island: Folder)
 	end
 end
 
+local LAND_BODY = 3 -- толщина коричневого тела под крышкой 1 стад: всего 4 студа
+
 local function buildLand(island: Folder)
 	local land = folder("Land", island)
-	local cell, thick = Config.Cell, Config.Island.Thickness
-	-- Суша тянется до дна ямы: вертикальный обрыв у воды.
-	local bottom = DEEP_Y
+	local cell = Config.Cell
 	local runs = Shape:runs()
 	for _, r in runs do
 		local top = r.y or GROUND_Y -- старые runs без y: плоская суша
 		local grass = r.kind == "grass" -- нет kind: песок
 		local w, z = (r.cx1 - r.cx0 + 1) * cell, (r.cz + 0.5) * cell
 		local x = (r.cx0 + r.cx1 + 1) / 2 * cell
-		-- Тело: коричневый борт от дна до верха минус крышка.
-		local h = if bottom then top - 1 - bottom else thick
+		-- Тело: коричневый борт LAND_BODY студов под крышкой (остров тонкий, не уходит в глубину).
+		local h = LAND_BODY
 		local body = makePart("Dirt", Vector3.new(w, h, cell), CFrame.new(x, top - 1 - h / 2, z), DIRT_COLOR, land)
 		body.Material = Enum.Material.Plastic
 		skin(body, "dirt")
