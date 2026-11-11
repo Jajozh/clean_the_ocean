@@ -138,34 +138,15 @@ test("shape: island is 400..700 wide and 100..200 deep, centred on x = 0", funct
 	assert(math.abs(b.minX + b.maxX) <= 120, "off centre")
 end)
 
-test("groundY: 2 away from water, falls with the distance to the shore, shore cells end below the water", function()
-	assert(cfg.Beach.Length == 32 and cfg.Beach.Drop >= 6)
-	local deep, low = 0, 0
+test("groundY: every land cell is flat at y = 2, no slope or steps down to the shore (shore is a vertical rim)", function()
+	local n = 0
 	eachCell(function(cx, cz)
 		if shape:isLand(cx, cz) then
-			local y = shape:groundY(cx, cz)
-			assert(y <= 2 and y >= 2 - cfg.Beach.Drop - 1e-9)
-			local water = false
-			for dx = -1, 1 do
-				for dz = -1, 1 do
-					water = water or not shape:isLand(cx + dx, cz + dz)
-				end
-			end
-			if water then
-				assert(y < WATER_Y, "shore cell above the water " .. cx .. "," .. cz)
-				low += 1
-			end
-			-- neighbours differ by at most 1.5 studs: smooth
-			for _, d in { { 1, 0 }, { 0, 1 } } do
-				if shape:isLand(cx + d[1], cz + d[2]) then
-					assert(math.abs(shape:groundY(cx + d[1], cz + d[2]) - y) <= 1.5 + 1e-9, "step too big at " .. cx .. "," .. cz)
-				end
-			end
-			deep += if y == 2 then 1 else 0
+			assert(shape:groundY(cx, cz) == 2, ("cell %d,%d is not flat"):format(cx, cz))
+			n += 1
 		end
 	end)
-	assert(low > 100 and deep > 1000, low .. " shore cells, " .. deep .. " flat cells")
-	assert(shape:groundY(0, cellOf(cfg.Hub.z)) == 2, "hub is not flat")
+	assert(n > 1000)
 end)
 
 local function sandAt(x: number, z: number)
