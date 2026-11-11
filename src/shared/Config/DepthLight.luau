@@ -10,8 +10,8 @@ return {
 		{ depth = 295, brightness = 0, ambient = { 0, 0, 0 }, fogEnd = 70, fogColor = { 0, 0, 0 }, atmosphereDensity = 0.7, tint = { 0.45, 0.5, 0.7 } , waterColor = { 0, 0, 0 }, envScale = 0 },
 		{ depth = 400, brightness = 0, ambient = { 0, 0, 0 }, fogEnd = 60, fogColor = { 0, 0, 0 }, atmosphereDensity = 0.8, tint = { 0.4, 0.45, 0.7 } , waterColor = { 0, 0, 0.01 } , envScale = 0 },
 	},
-	-- Взгляд вниз считается погружением глубже на LookDown * (-LookVector.Y) студов: сверху вниз ничего не видно.
-	LookDown = 200,
+	-- Завеса: чёрные плиты каждые Step студов до Bottom, шириной Size вокруг центра. Сверху вниз глубже = темнее, дно следующего уровня не видно.
+	Veil = { Step = 25, Bottom = 325, Size = 1600, CenterX = 0, CenterZ = 150 },
 	-- PROTOTYPE: фонарь на голове. Key = имя Enum.KeyCode.
 	Flashlight = { Range = 90, Brightness = 3, Angle = 55, Key = "F" },
 }

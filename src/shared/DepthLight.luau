@@ -1,6 +1,5 @@
 -- Чистая интерполяция света по глубине (без Roblox API).
-local cfg = require("./Config/DepthLight")
-local keys = cfg.keys
+local keys = require("./Config/DepthLight").keys
 
 local DepthLight = {}
 
@@ -37,14 +36,6 @@ function DepthLight.at(depth: number)
 		waterColor = lerp3(a.waterColor, b.waterColor, t),
 		envScale = lerp(a.envScale, b.envScale, t),
 	}
-end
-
--- Глубина для расчёта света: под водой взгляд вниз (lookY < 0) добавляет cfg.LookDown * -lookY, над водой без изменений.
-function DepthLight.effectiveDepth(camDepth: number, lookY: number): number
-	if camDepth <= 0 then
-		return camDepth
-	end
-	return camDepth + math.max(0, -lookY) * cfg.LookDown
 end
 
 return DepthLight

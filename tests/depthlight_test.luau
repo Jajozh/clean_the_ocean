@@ -108,18 +108,4 @@ test("depthlight: sky light (EnvironmentDiffuse/Specular scale) is full at the s
 	end
 end)
 
-test("depthlight: looking down counts as being deeper (nothing visible below), above water and looking up unchanged", function()
-	local LOOK = cfg.LookDown
-	assert(LOOK >= 150)
-	assert(DepthLight.effectiveDepth(-5, -1) == -5, "above water must not change")
-	assert(DepthLight.effectiveDepth(50, 0) == 50, "horizontal look unchanged")
-	assert(DepthLight.effectiveDepth(50, 1) == 50, "looking up unchanged")
-	assert(DepthLight.effectiveDepth(50, -1) == 50 + LOOK, "straight down adds LookDown")
-	assert(DepthLight.effectiveDepth(50, -0.5) == 50 + LOOK / 2)
-	-- from level 1 looking straight down: at least level-2 darkness; from level 2 looking down: pitch black
-	assert(DepthLight.at(DepthLight.effectiveDepth(5, -1)).brightness <= 0.13)
-	local v = DepthLight.at(DepthLight.effectiveDepth(136, -1))
-	assert(v.brightness == 0 and v.envScale == 0, "level 2 looking down is not black")
-end)
-
 return true
