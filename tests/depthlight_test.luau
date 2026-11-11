@@ -4,7 +4,7 @@ local cfg = require("../src/shared/Config/DepthLight")
 local DepthLight = require("../src/shared/DepthLight")
 
 local test = harness.test
-local BOTTOM = 640
+local BOTTOM = 400
 
 local function eachDepth(fn: (number) -> ())
 	for d = 0, BOTTOM do
@@ -26,9 +26,9 @@ test("depthlight: brightness and fog never grow with depth", function()
 	end)
 end)
 
-test("depthlight: nearly black at 525, black at 640", function()
-	assert(DepthLight.at(525).brightness <= 0.05)
-	assert(DepthLight.at(640).brightness <= 0.01)
+test("depthlight: nearly black at 307, black at 400", function()
+	assert(DepthLight.at(307).brightness <= 0.05)
+	assert(DepthLight.at(400).brightness <= 0.01)
 end)
 
 test("depthlight: no jumps (<= 0.1 brightness per 5 studs)", function()
