@@ -45,17 +45,4 @@ function DepthLight.fogEndFor(fogEnd: number, range: number, flashOn: boolean): 
 	return if flashOn then math.max(fogEnd, range * 1.15) else fogEnd
 end
 
--- Видимый конус света: доля дальности фонаря, которую занимает конус, и диски вдоль оси (dist от лампы, radius).
-DepthLight.coneLength = 0.7
-
-function DepthLight.coneDiscs(range: number, angleDeg: number, n: number)
-	local length, k = range * DepthLight.coneLength, math.tan(math.rad(angleDeg / 2))
-	local list = {}
-	for i = 1, n do
-		local dist = length * i / n
-		list[i] = { dist = dist, radius = dist * k }
-	end
-	return list
-end
-
 return DepthLight
