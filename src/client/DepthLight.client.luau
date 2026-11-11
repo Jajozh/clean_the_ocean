@@ -4,8 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DepthLight = require(Shared.DepthLight)
-local flashCfg = require(Shared.Config.DepthLight).Flashlight
-local player = game:GetService("Players").LocalPlayer
 local SURFACE_Y = require(Shared.Config.Loot).SurfaceY
 
 local STEP, LERP, EPS = 0.2, 0.15, 0.005
@@ -39,7 +37,7 @@ end
 
 -- Текущее состояние (то, что реально применено) и цель.
 local cur = table.clone(surface)
-local function targetFor(depth: number, flashOn: boolean, range: number)
+local function targetFor(depth: number)
 	if depth <= 0 then
 		return surface
 	end
@@ -49,12 +47,12 @@ local function targetFor(depth: number, flashOn: boolean, range: number)
 		brightness = surface.brightness * v.brightness,
 		ambient = ambient,
 		outdoor = ambient,
-		fogEnd = DepthLight.fogEndFor(v.fogEnd, range, flashOn),
+		fogEnd = v.fogEnd,
 		fogColor = c3(v.fogColor),
 		density = v.atmosphereDensity,
 		atmColor = c3(v.fogColor),
 		tintColor = c3(v.tint),
-		tintBrightness = DepthLight.tintBrightness(v.brightness, depth, flashOn),
+		tintBrightness = DepthLight.tintBrightness(v.brightness),
 		waterColor = c3(v.waterColor),
 		envDiffuse = surface.envDiffuse * v.envScale,
 		envSpecular = surface.envSpecular * v.envScale,
@@ -85,9 +83,7 @@ while true do
 	task.wait(STEP)
 	local camera = workspace.CurrentCamera
 	if camera then
-		local flashOn = player:GetAttribute("FlashlightOn") == true
-		local level = flashCfg.Levels[player:GetAttribute("FlashlightLevel") or 1] or flashCfg.Levels[1]
-		local t = targetFor(SURFACE_Y - camera.CFrame.Position.Y, flashOn, level.Range)
+		local t = targetFor(SURFACE_Y - camera.CFrame.Position.Y)
 		local n = {}
 		for k, v in cur do
 			n[k] = if typeof(v) == "Color3" then lerpColor(v, t[k]) else v + (t[k] - v) * LERP

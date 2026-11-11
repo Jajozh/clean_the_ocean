@@ -47,21 +47,8 @@ test("veil: no look-down hack left in config", function()
 	assert((DepthLight :: any).effectiveDepth == nil)
 end)
 
-test("veil: visibleLayers opens slabs within flashlight range of the camera only when on", function()
-	local off = DepthVeil.visibleLayers(layers, 200, 60, false)
-	for i, l in layers do
-		assert(off[i].transparency == l.transparency)
-	end
-	local on = DepthVeil.visibleLayers(layers, 200, 60, true)
-	assert(#on == #layers)
-	for i, l in layers do
-		if math.abs(l.depth - 200) <= 60 then
-			assert(on[i].transparency == 1, "in range " .. l.depth)
-		else
-			assert(on[i].transparency == l.transparency, "out of range " .. l.depth)
-		end
-		assert(on[i].depth == l.depth)
-	end
+test("veil: plates do not react to the flashlight (no brightened slab around the player)", function()
+	assert((DepthVeil :: any).visibleLayers == nil)
 end)
 
 return true

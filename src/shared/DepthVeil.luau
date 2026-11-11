@@ -16,14 +16,4 @@ function DepthVeil.layers()
 	return list
 end
 
--- При включённом фонаре плиты в пределах range по глубине от камеры становятся прозрачными (свет конуса проходит).
-function DepthVeil.visibleLayers(layers, camDepth: number, range: number, flashOn: boolean)
-	local out = {}
-	for i, l in layers do
-		local open = flashOn and math.abs(l.depth - camDepth) <= range
-		out[i] = { depth = l.depth, transparency = if open then 1 else l.transparency }
-	end
-	return out
-end
-
 return DepthVeil

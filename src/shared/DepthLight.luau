@@ -32,17 +32,10 @@ function DepthLight.at(depth: number)
 	}
 end
 
--- Яркость ColorCorrection: с BlackFrom без фонаря полностью чёрное.
-function DepthLight.tintBrightness(brightness: number, depth: number, flashOn: boolean): number
-	if depth >= L.BlackFrom and not flashOn then
-		return -1
-	end
+-- Яркость ColorCorrection зависит только от глубины: темнота получается из нулевого света, а не из принудительного чёрного.
+-- Включённый фонарь НЕ меняет освещение мира: светит только его SpotLight.
+function DepthLight.tintBrightness(brightness: number): number
 	return (brightness - 1) * 0.1
-end
-
--- Туман не должен съедать конус фонаря.
-function DepthLight.fogEndFor(fogEnd: number, range: number, flashOn: boolean): number
-	return if flashOn then math.max(fogEnd, range * 1.15) else fogEnd
 end
 
 return DepthLight

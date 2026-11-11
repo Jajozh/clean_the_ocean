@@ -24,18 +24,3 @@ for i, l in layers do
 	parts[i] = p
 end
 folder.Parent = workspace
-
--- Фонарь включён: плиты в пределах Range по глубине от камеры не перекрывают конус.
-local player = game:GetService("Players").LocalPlayer
-local flashCfg = require(Shared.Config.DepthLight).Flashlight
-while true do
-	task.wait(0.2)
-	local camera = workspace.CurrentCamera
-	if camera then
-		local level = flashCfg.Levels[player:GetAttribute("FlashlightLevel") or 1] or flashCfg.Levels[1]
-		local vis = DepthVeil.visibleLayers(layers, SURFACE_Y - camera.CFrame.Position.Y, level.Range, player:GetAttribute("FlashlightOn") == true)
-		for i, l in vis do
-			parts[i].Transparency = l.transparency
-		end
-	end
-end

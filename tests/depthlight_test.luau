@@ -55,19 +55,21 @@ test("depthlight: flashlight levels grow in range, brightness and angle", functi
 	end
 end)
 
-test("depthlight: tintBrightness is -1 (black) on level 3 without flashlight, normal otherwise", function()
-	for _, d in { 295, 300, 400 } do
-		assert(DepthLight.tintBrightness(0, d, false) == -1)
-		assert(math.abs(DepthLight.tintBrightness(0, d, true) - -0.1) < 1e-9)
-	end
-	assert(math.abs(DepthLight.tintBrightness(0.1, 136, false) - -0.09) < 1e-9)
-	assert(DepthLight.tintBrightness(1, 0, false) == 0)
+test("depthlight: world lighting does NOT depend on the flashlight (no sphere of visibility around the player)", function()
+	assert((DepthLight :: any).fogEndFor == nil, "fog must not widen when the flashlight is on")
+	assert(math.abs(DepthLight.tintBrightness(0.1) - -0.09) < 1e-9)
+	assert(DepthLight.tintBrightness(1) == 0)
+	assert(DepthLight.tintBrightness(0) > -0.2, "no forced blackout: darkness comes from zero light")
 end)
 
-test("depthlight: fogEndFor widens fog to the flashlight range only when on", function()
-	assert(DepthLight.fogEndFor(70, 140, true) == 161)
-	assert(DepthLight.fogEndFor(500, 60, true) == 500)
-	assert(DepthLight.fogEndFor(70, 140, false) == 70)
+test("depthlight: fog never cuts the flashlight cone (fogEnd >= 1.15 * longest flashlight range at any depth)", function()
+	local longest = 0
+	for _, l in cfg.Flashlight.Levels do
+		longest = math.max(longest, l.Range)
+	end
+	eachDepth(function(d)
+		assert(DepthLight.at(d).fogEnd >= longest * 1.15 - 1e-9 or d < 60, "fog too short at " .. d)
+	end)
 end)
 
 test("depthlight: no jumps (<= 0.2 brightness per 5 studs)", function()
