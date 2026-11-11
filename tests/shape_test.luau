@@ -79,7 +79,7 @@ test("shape: deterministic, land is exactly the map", function()
 			n += if shape:isLand(cx, cz) then 1 else 0
 		end
 	end
-	assert(n == landCount() and n > 3000, "land cells " .. n)
+	assert(n == landCount() and n > 2000, "land cells " .. n)
 end)
 
 test("shape: kind is sand where the map says S (incl. the whole sandRect), grass on other land, nil on water", function()
@@ -97,10 +97,10 @@ test("shape: kind is sand where the map says S (incl. the whole sandRect), grass
 			end
 		end
 	end)
-	assert(nSand > 1500 and nGrass > 1000, nSand .. " sand, " .. nGrass .. " grass")
+	assert(nSand > 1200 and nGrass > 500, nSand .. " sand, " .. nGrass .. " grass")
 end)
 
-test("shape: sand beach is >= 380 wide and >= 80 deep, sandRect and WallZ agree, lowland north of the sand is grass", function()
+test("shape: sand beach is >= 300 wide and >= 80 deep, sandRect and WallZ agree, lowland north of the sand is grass", function()
 	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
 	eachCell(function(cx, cz)
 		if shape:kind(cx, cz) == "sand" then
@@ -108,7 +108,7 @@ test("shape: sand beach is >= 380 wide and >= 80 deep, sandRect and WallZ agree,
 			z0, z1 = math.min(z0, cz * C), math.max(z1, (cz + 1) * C)
 		end
 	end)
-	assert(x1 - x0 >= 380, "sand width " .. (x1 - x0))
+	assert(x1 - x0 >= 300, "sand width " .. (x1 - x0))
 	assert(z1 - z0 >= 80, "sand depth " .. (z1 - z0))
 	assert(cfg.Sand.MinZ == WALL_Z)
 	for cz = cellOf(WALL_Z) - 3, cellOf(WALL_Z) - 1 do
@@ -131,9 +131,9 @@ test("shape: no land in the swim zone, bay water inside the swim width is swim w
 	assert(bays > 0)
 end)
 
-test("shape: island is 400..700 wide and 100..200 deep, centred on x = 0", function()
+test("shape: island is 300..400 wide and 100..200 deep, centred on x = 0", function()
 	local b = shape:bounds()
-	assert(b.maxX - b.minX >= 400 and b.maxX - b.minX <= 700, "width " .. (b.maxX - b.minX))
+	assert(b.maxX - b.minX >= 300 and b.maxX - b.minX <= 400, "width " .. (b.maxX - b.minX))
 	assert(b.maxZ - b.minZ >= 100 and b.maxZ - b.minZ <= 200, "depth " .. (b.maxZ - b.minZ))
 	assert(math.abs(b.minX + b.maxX) <= 120, "off centre")
 end)

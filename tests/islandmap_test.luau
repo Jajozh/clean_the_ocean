@@ -56,7 +56,7 @@ test("map: land share 40..75%, sand is centred on x = 0", function()
 	assert(math.abs(sx0 + sx1) <= 2 * C, "sand centre " .. (sx0 + sx1) / 2)
 end)
 
-test("map: sand is one connected area >= 380 wide and >= 80 deep, sandRect is all sand", function()
+test("map: sand is one connected area >= 300 wide and >= 80 deep, sandRect is all sand", function()
 	local seen, best = {}, nil
 	for j0 = 1, H do
 		for i0 = 1, W do
@@ -84,7 +84,7 @@ test("map: sand is one connected area >= 380 wide and >= 80 deep, sandRect is al
 		end
 	end
 	assert(best, "no sand")
-	assert((best.x1 - best.x0 + 1) * C >= 380, "sand width " .. (best.x1 - best.x0 + 1) * C)
+	assert((best.x1 - best.x0 + 1) * C >= 300, "sand width " .. (best.x1 - best.x0 + 1) * C)
 	assert((best.z1 - best.z0 + 1) * C >= 80, "sand depth " .. (best.z1 - best.z0 + 1) * C)
 	local r = map.sandRect
 	assert(r.z1 <= cfg.Swim.NorthZ and r.z1 - r.z0 >= 60 and r.x1 - r.x0 >= 280)

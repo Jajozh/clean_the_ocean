@@ -51,7 +51,7 @@ def median(v):
 
 def flat(a, px, cls, W, Ht, spp, cp):
     """--flat: only ~ S g. Dirt rim counts as sand, mountains are replaced by a grass strip north of WALL_Z."""
-    SHORE_Z, STRIP, SWIM_HW = a.shore_z, 6, 148
+    SHORE_Z, STRIP, SWIM_HW = a.shore_z, 6, a.crop_x
     gw, gh = int(W / cp), int(Ht / cp)
     grid = []
     for j in range(gh):
@@ -81,6 +81,10 @@ def flat(a, px, cls, W, Ht, spp, cp):
     a0, a1 = min(c[0] for c in best), max(c[0] for c in best)
     originX = -CELL * round((a0 + a1 + 1) / 2)
     xs = lambda i: originX + i * CELL
+    for j in range(gh):  # crop: land only for |x| <= crop-x
+        for i in range(gw):
+            if not (-a.crop_x <= xs(i) and xs(i) + CELL <= a.crop_x):
+                grid[j][i] = "~"
     # southernmost land row inside the swim width: Swim.NorthZ = its south edge, so no land enters the swim rect
     jmax = max(j for j in range(gh) for i in range(gw) if grid[j][i] != "~" and abs(xs(i) + CELL / 2) <= SWIM_HW)
     originZ = SHORE_Z - CELL * (jmax + 1)
@@ -153,7 +157,8 @@ def main():
     ap.add_argument("--quant", type=int, default=2, help="height quantum in steps")
     ap.add_argument("--flat", action="store_true", help="beach picture: classes ~ S g only, no walls/heights/palms")
     ap.add_argument("--shore-z", type=int, default=36, help="--flat: Swim.NorthZ (south edge of the southernmost land)")
-    ap.add_argument("--rect-hw", type=int, default=160, help="--flat: half width of the guaranteed sand box")
+    ap.add_argument("--rect-hw", type=int, default=152, help="--flat: half width of the guaranteed sand box")
+    ap.add_argument("--crop-x", type=int, default=152, help="--flat: half width in studs, land beyond is removed (multiple of Cell)")
     ap.add_argument("--ascii", action="store_true")
     a = ap.parse_args()
 
