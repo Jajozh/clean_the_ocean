@@ -50,8 +50,8 @@ function DepthLight.beamLayers(range: number, angleDeg: number)
 	local length = DepthLight.beamLength(range)
 	local full = 2 * length * math.tan(math.rad(math.min(angleDeg, DepthLight.shaftAngle) / 2))
 	return {
-		{ width0 = 0.8, width1 = full, transparency = 0.72 },
-		{ width0 = 0.3, width1 = full * 0.3, transparency = 0.3 },
+		{ width0 = 0.8, width1 = full, transparency = 0.6 },
+		{ width0 = 0.3, width1 = full * 0.3, transparency = 0.12 },
 	}
 end
 
