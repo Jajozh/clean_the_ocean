@@ -5,7 +5,7 @@ local RunService = game:GetService("RunService")
 
 local SURFACE_Y = require(ReplicatedStorage:WaitForChild("Shared").Config.Loot).SurfaceY
 local ORANGE = Color3.fromRGB(240, 120, 20)
-local T = 0.06 -- толщина рамки, доля экрана
+local T = 0.02 -- толщина рамки, доля экрана (в 3 раза тоньше, чем была 0.06)
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Mask"
@@ -34,7 +34,7 @@ local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(0.12, 0)
 corner.Parent = inner
 local stroke = Instance.new("UIStroke")
-stroke.Color, stroke.Thickness, stroke.Transparency = Color3.new(0, 0, 0), 40, 0.4
+stroke.Color, stroke.Thickness, stroke.Transparency = Color3.new(0, 0, 0), 13, 0.4
 stroke.Parent = inner
 
 local under = false

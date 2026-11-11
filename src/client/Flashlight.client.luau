@@ -1,4 +1,4 @@
--- PROTOTYPE: фонарь светит туда, куда смотрит камера (а не вперёд от головы: в плавании тело наклонено).
+-- PROTOTYPE: узкий конус от головы игрока по взгляду камеры (а не вперёд от головы: в плавании тело наклонено, а от камеры в 3-м лице светило бы назад).
 -- Клавиша из Config.DepthLight.Flashlight.Key. Состояние в атрибуте игрока FlashlightOn: его меняют клавиша и DebugFlashlight.client.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,7 +13,7 @@ local function isOn(): boolean
 	return player:GetAttribute("FlashlightOn") == true
 end
 
--- Невидимая локальная деталь с SpotLight: каждый кадр встаёт у камеры и смотрит по её взгляду.
+-- Невидимая локальная деталь с SpotLight: каждый кадр встаёт у головы игрока и смотрит по взгляду камеры.
 local lamp = Instance.new("Part")
 lamp.Name = "FlashlightLamp"
 lamp.Size = Vector3.new(0.4, 0.4, 0.4)
@@ -42,9 +42,11 @@ RunService.RenderStepped:Connect(function()
 		lamp.Parent = nil
 		return
 	end
-	-- «из глаз»: у камеры, чуть вперёд по взгляду (работает и от 1-го, и от 3-го лица).
-	local cf = camera.CFrame
-	lamp.CFrame = CFrame.lookAt(cf.Position + cf.LookVector * 0.5, cf.Position + cf.LookVector * 1.5)
+	-- «из глаз»: у головы игрока (в 3-м лице камера сзади, свет от неё бил бы мимо), направление по взгляду камеры.
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	local look = camera.CFrame.LookVector
+	local origin = if head then head.Position + look * 0.8 else camera.CFrame.Position + look * 0.5
+	lamp.CFrame = CFrame.lookAt(origin, origin + look)
 	lamp.Parent = workspace
 end)
 
