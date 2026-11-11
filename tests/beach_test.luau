@@ -101,4 +101,23 @@ test("v8: island is cropped to the bases: 16..32 studs of land beyond the outer 
 	assert(b.maxX >= half + 16 and b.maxX <= half + 32, "east edge " .. b.maxX .. " for half " .. half)
 end)
 
+test("v8: shore is pulled ~30 studs south: the southernmost land is at z >= 64 and the shore has >= 8 different rows", function()
+	local b = shape:bounds()
+	assert(b.maxZ >= 64, "south edge " .. b.maxZ)
+	local seen, n = {}, 0
+	for cx = cellOf(-cfg.Swim.HalfWidth), cellOf(cfg.Swim.HalfWidth) - 1 do
+		local south
+		for cz = cellOf(b.maxZ) - 40, cellOf(b.maxZ) do
+			if shape:isLand(cx, cz) then
+				south = cz
+			end
+		end
+		if south and not seen[south] then
+			seen[south] = true
+			n += 1
+		end
+	end
+	assert(n >= 8, "distinct shore rows " .. n)
+end)
+
 return true
