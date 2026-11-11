@@ -5,8 +5,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local cfg = require(ReplicatedStorage:WaitForChild("Shared").Config.DepthLight).Flashlight
 local player = Players.LocalPlayer
-local on = false
+-- Состояние фонаря лежит в атрибуте игрока FlashlightOn: его меняют клавиша и дебаг-кнопка (DebugFlashlight.client).
 local light: SpotLight? = nil
+
+local function isOn(): boolean
+	return player:GetAttribute("FlashlightOn") == true
+end
 
 local function build(character: Model)
 	local head = character:WaitForChild("Head")
@@ -17,7 +21,7 @@ local function build(character: Model)
 	l.Angle = cfg.Angle
 	l.Shadows = true
 	l.Face = Enum.NormalId.Front
-	l.Enabled = on
+	l.Enabled = isOn()
 	l.Parent = head
 	light = l
 end
@@ -28,8 +32,13 @@ if player.Character then
 end
 
 UserInputService.InputBegan:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode[cfg.Key] and light then
-		on = not on
-		light.Enabled = on
+	if input.KeyCode == Enum.KeyCode[cfg.Key] and not UserInputService:GetFocusedTextBox() then
+		player:SetAttribute("FlashlightOn", not isOn())
+	end
+end)
+
+player:GetAttributeChangedSignal("FlashlightOn"):Connect(function()
+	if light then
+		light.Enabled = isOn()
 	end
 end)
