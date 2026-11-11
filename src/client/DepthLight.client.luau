@@ -26,6 +26,7 @@ local surface = {
 	atmColor = atmosphere.Color,
 	tintColor = tint.TintColor,
 	tintBrightness = tint.Brightness,
+	waterColor = workspace.Terrain.WaterColor,
 }
 
 local function c3(c)
@@ -50,6 +51,7 @@ local function targetFor(depth: number)
 		atmColor = c3(v.fogColor),
 		tintColor = c3(v.tint),
 		tintBrightness = (v.brightness - 1) * 0.1,
+		waterColor = c3(v.waterColor),
 	}
 end
 
@@ -91,6 +93,7 @@ while true do
 		apply(atmosphere, "Color", n.atmColor, cur.atmColor)
 		apply(tint, "TintColor", n.tintColor, cur.tintColor)
 		apply(tint, "Brightness", n.tintBrightness, cur.tintBrightness)
+		apply(workspace.Terrain, "WaterColor", n.waterColor, cur.waterColor)
 		cur = n
 	end
 end

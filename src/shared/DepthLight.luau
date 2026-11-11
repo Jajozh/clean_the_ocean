@@ -33,6 +33,7 @@ function DepthLight.at(depth: number)
 		fogColor = lerp3(a.fogColor, b.fogColor, t),
 		atmosphereDensity = lerp(a.atmosphereDensity, b.atmosphereDensity, t),
 		tint = lerp3(a.tint, b.tint, t),
+		waterColor = lerp3(a.waterColor, b.waterColor, t),
 	}
 end
 

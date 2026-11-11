@@ -14,7 +14,8 @@ local function build(character: Model)
 	l.Name = "Flashlight"
 	l.Range = cfg.Range
 	l.Brightness = cfg.Brightness
-	l.Angle = 90
+	l.Angle = cfg.Angle
+	l.Shadows = true
 	l.Face = Enum.NormalId.Front
 	l.Enabled = on
 	l.Parent = head

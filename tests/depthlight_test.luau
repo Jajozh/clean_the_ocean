@@ -67,8 +67,10 @@ test("depthlight: colors within 0..1", function()
 		ok(v.ambient)
 		ok(v.fogColor)
 		ok(v.tint)
+		ok(v.waterColor)
 	end)
 	for _, k in cfg.keys do
+		ok(k.waterColor)
 		ok(k.ambient)
 		ok(k.fogColor)
 		ok(k.tint)
@@ -84,6 +86,16 @@ end)
 
 test("depthlight: flashlight config", function()
 	assert(cfg.Flashlight.Range >= 60 and type(cfg.Flashlight.Key) == "string")
+end)
+
+test("depthlight: water colour goes from light blue (level 1) to nearly black (level 3), like the reference", function()
+	local top, deep = DepthLight.at(0).waterColor, DepthLight.at(300).waterColor
+	assert(top[3] >= 0.5, "surface water is not blue")
+	assert(deep[1] + deep[2] + deep[3] <= 0.08, "deep water is not dark")
+end)
+
+test("depthlight: flashlight is a narrower, bright cone", function()
+	assert(cfg.Flashlight.Angle <= 70 and cfg.Flashlight.Angle >= 30)
 end)
 
 return true
