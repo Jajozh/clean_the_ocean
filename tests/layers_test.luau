@@ -34,7 +34,7 @@ test("names and palettes", function()
 end)
 
 test("meters per stud", function()
-	assert(Layers.metersPerStud == 1 / 3.5)
+	assert(Layers.metersPerStud == 1 / 4)
 end)
 
 return true

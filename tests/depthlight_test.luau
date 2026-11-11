@@ -130,11 +130,8 @@ test("depthlight: sky light (EnvironmentDiffuse/Specular scale) is full at the s
 	end
 end)
 
-test("depthlight: beamSize is range long and widens with the cone angle", function()
-	local b = DepthLight.beamSize(100, 60)
-	assert(b.length == 100)
-	assert(math.abs(b.endWidth - 2 * 100 * math.tan(math.rad(30)) * 0.6) < 1e-6)
-	assert(DepthLight.beamSize(100, 40).endWidth < b.endWidth)
+test("depthlight: flashlight is a plain light cone: no beam helper left", function()
+	assert((DepthLight :: any).beamSize == nil)
 end)
 
 return true
