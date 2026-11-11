@@ -155,15 +155,19 @@ test("light: formula reproduces the level feel: level 2 floor ~1% sun (ambient ~
 	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
 end)
 
--- Видимый луч в воде: мягкий поток крупных слабых частиц (встроенная мягкая текстура) вдоль оси лампы, без жёстких краёв.
-test("beam: soft particle stream reaches 0.8 * range, spreads like a narrow cone, no hard-edged geometry", function()
-	local b = DepthLight.particleBeam(95, 34)
-	assert(math.abs(b.speed * b.lifetime - 95 * 0.8) < 1e-6, "stream must end at 0.8 * range")
-	assert(b.lifetime >= 0.4 and b.lifetime <= 1.2)
-	assert(b.spread > 0 and b.spread <= 14, "visible beam must be narrower than the light cone")
-	assert(b.size1 > b.size0 and b.size0 >= 0.5, "puffs grow along the beam")
-	assert(DepthLight.particleBeam(95, 6).spread < b.spread, "narrower than the shaft angle -> narrower stream")
-	assert((DepthLight :: any).coneDiscs == nil, "the disc cone is gone")
+-- Видимый луч в воде: Beam (лента к камере) с мягкой гауссовой текстурой; слои: широкое слабое гало и узкое яркое ядро.
+test("beam: texture asset is configured, layers are a wide faint halo and a narrow bright core", function()
+	assert(string.match(cfg.Flashlight.BeamTexture, "^rbxassetid://%d+$"), "beam texture asset id")
+	assert(DepthLight.beamLength(95) == 95 * 0.8)
+	local layers = DepthLight.beamLayers(95, 34)
+	assert(#layers == 2)
+	local halo, core = layers[1], layers[2]
+	assert(halo.width1 > core.width1 and halo.width0 >= core.width0)
+	assert(core.transparency < halo.transparency, "core must be brighter than the halo")
+	assert(math.abs(halo.width1 - 2 * DepthLight.beamLength(95) * math.tan(math.rad(math.min(34, DepthLight.shaftAngle) / 2))) < 1e-6)
+	assert(DepthLight.beamLayers(95, 6)[1].width1 < halo.width1, "narrower angle -> narrower beam")
+	assert(DepthLight.shaftAngle <= 14, "visible beam must be narrower than the light cone")
+	assert((DepthLight :: any).particleBeam == nil and (DepthLight :: any).coneDiscs == nil, "no particle/disc beams left")
 end)
 
 return true

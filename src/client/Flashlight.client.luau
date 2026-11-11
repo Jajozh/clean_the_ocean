@@ -1,4 +1,4 @@
--- PROTOTYPE: SpotLight от головы по взгляду камеры + видимый в воде мягкий луч из частиц.
+-- PROTOTYPE: SpotLight от головы по взгляду камеры + видимый в воде луч: две ленты Beam с мягкой текстурой.
 -- Освещение мира от фонаря не зависит: только SpotLight и этот конус. игрока по взгляду камеры (а не вперёд от головы: в плавании тело наклонено, а от камеры в 3-м лице светило бы назад).
 -- Клавиша из Config.DepthLight.Flashlight.Key. Состояние в атрибуте игрока FlashlightOn: его меняют клавиша и DebugFlashlight.client.
 local Players = game:GetService("Players")
@@ -29,41 +29,51 @@ light.Shadows = true
 light.Face = Enum.NormalId.Front -- перед детали = направление взгляда (-Z)
 light.Parent = lamp
 
--- Видимый луч в воде: мягкий поток крупных слабых частиц (встроенная мягкая текстура), LockedToPart: луч жёсткий вместе с лампой.
-local beam = Instance.new("ParticleEmitter")
-beam.Name = "FlashlightBeam"
-beam.Texture = "rbxasset://textures/particles/smoke_main.dds"
-beam.Color = ColorSequence.new(Color3.fromRGB(170, 215, 255))
-beam.LightEmission = 1
-beam.LightInfluence = 0
-beam.LockedToPart = true
-beam.Rate = 70
-beam.Rotation = NumberRange.new(0, 360)
-beam.EmissionDirection = Enum.NormalId.Front -- перед лампы = взгляд (-Z)
-beam.Speed = NumberRange.new(1)
-beam.Enabled = false
-beam.Parent = lamp
+-- Видимый луч в воде: две ленты Beam (гало и ядро) с мягкой гауссовой текстурой, всегда повёрнуты к камере.
+local tip = Instance.new("Part") -- конец луча
+tip.Name = "FlashlightTip"
+tip.Size = Vector3.new(0.2, 0.2, 0.2)
+tip.Transparency = 1
+tip.Anchored, tip.CanCollide, tip.CanQuery, tip.CanTouch, tip.CastShadow = true, false, false, false, false
+local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+a0.Parent, a1.Parent = lamp, tip
+local beams = {}
+for i = 1, 2 do
+	local b = Instance.new("Beam")
+	b.Attachment0, b.Attachment1 = a0, a1
+	b.Texture = cfg.BeamTexture
+	b.TextureMode = Enum.TextureMode.Stretch
+	b.TextureLength = 1
+	b.FaceCamera, b.LightEmission, b.LightInfluence, b.Segments = true, 1, 0, 1
+	b.Color = ColorSequence.new(Color3.fromRGB(180, 220, 255))
+	b.Enabled = false
+	b.Parent = lamp
+	beams[i] = b
+end
+local beamLength = DepthLight.beamLength(cfg.Levels[1].Range)
 
 local function applyLevel()
 	local l = cfg.Levels[player:GetAttribute("FlashlightLevel") or 1] or cfg.Levels[1]
 	light.Range, light.Brightness, light.Angle = l.Range, l.Brightness, l.Angle
-	local p = DepthLight.particleBeam(l.Range, l.Angle)
-	beam.Lifetime = NumberRange.new(p.lifetime)
-	beam.Speed = NumberRange.new(p.speed)
-	beam.SpreadAngle = Vector2.new(p.spread, p.spread)
-	beam.Size = NumberSequence.new(p.size0, p.size1)
-	beam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.9),
-		NumberSequenceKeypoint.new(0.5, 0.94),
-		NumberSequenceKeypoint.new(1, 1),
-	})
+	beamLength = DepthLight.beamLength(l.Range)
+	for i, layer in DepthLight.beamLayers(l.Range, l.Angle) do
+		local b = beams[i]
+		b.Width0, b.Width1 = layer.width0, layer.width1
+		b.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, layer.transparency),
+			NumberSequenceKeypoint.new(0.6, layer.transparency + (1 - layer.transparency) * 0.5),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+	end
 end
 local function applyOn()
 	light.Enabled = isOn()
 end
 -- Луч виден только под водой.
 local function applyBeam(underwater: boolean)
-	beam.Enabled = isOn() and underwater
+	for _, b in beams do
+		b.Enabled = isOn() and underwater
+	end
 end
 applyLevel()
 applyOn()
@@ -71,7 +81,7 @@ applyOn()
 RunService.RenderStepped:Connect(function()
 	local camera = workspace.CurrentCamera
 	if not camera then
-		lamp.Parent = nil
+		lamp.Parent, tip.Parent = nil, nil
 		return
 	end
 	-- «из глаз»: у головы игрока (в 3-м лице камера сзади, свет от неё бил бы мимо), направление по взгляду камеры.
@@ -82,6 +92,8 @@ RunService.RenderStepped:Connect(function()
 	local origin = if head then head.Position + look * 0.8 + right * 1.1 + Vector3.new(0, -0.5, 0) else camera.CFrame.Position + look * 0.5
 	lamp.CFrame = CFrame.lookAt(origin, origin + look)
 	lamp.Parent = workspace
+	tip.CFrame = CFrame.new(origin + look * beamLength)
+	tip.Parent = workspace
 	applyBeam(SURFACE_Y - camera.CFrame.Position.Y > 0)
 end)
 

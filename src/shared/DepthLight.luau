@@ -38,18 +38,20 @@ function DepthLight.tintBrightness(brightness: number): number
 	return (brightness - 1) * 0.1
 end
 
--- Видимый луч в воде: мягкий поток частиц вдоль оси лампы (LockedToPart: луч жёсткий, не отстаёт при повороте).
--- spread = угол разброса, не шире SHAFT градусов (тонкий шлейф вперёд); частицы дорастают до 0.8 * дальности.
-local SHAFT = 12
+-- Видимый луч в воде: Beam с мягкой текстурой (Flashlight.BeamTexture). Длина 0.8 дальности, ширина по углу не шире shaftAngle.
+DepthLight.shaftAngle = 12
 
-function DepthLight.particleBeam(range: number, angleDeg: number)
-	local lifetime = 0.7
+function DepthLight.beamLength(range: number): number
+	return range * 0.8
+end
+
+-- Слои луча: гало (широкое, слабое) и ядро (узкое, ярче). transparency у лампы, к концу луч растворяется.
+function DepthLight.beamLayers(range: number, angleDeg: number)
+	local length = DepthLight.beamLength(range)
+	local full = 2 * length * math.tan(math.rad(math.min(angleDeg, DepthLight.shaftAngle) / 2))
 	return {
-		lifetime = lifetime,
-		speed = range * 0.8 / lifetime,
-		spread = math.min(angleDeg, SHAFT),
-		size0 = 1.5,
-		size1 = math.max(4, range * 0.06),
+		{ width0 = 0.8, width1 = full, transparency = 0.86 },
+		{ width0 = 0.3, width1 = full * 0.3, transparency = 0.62 },
 	}
 end
 

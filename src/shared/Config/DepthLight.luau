@@ -29,6 +29,7 @@ return {
 	-- Levels[n] выбирается атрибутом игрока FlashlightLevel (по умолчанию 1).
 	Flashlight = {
 		Key = "F",
+		BeamTexture = "rbxassetid://133857293988466", -- мягкий гауссов градиент (tools: загружен через Studio, PNG 32x128)
 		Levels = { { Range = 60, Brightness = 2, Angle = 28 }, { Range = 95, Brightness = 3, Angle = 34 }, { Range = 140, Brightness = 4, Angle = 40 } },
 	},
 }
