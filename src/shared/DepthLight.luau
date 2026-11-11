@@ -51,9 +51,4 @@ function DepthLight.fogEndFor(fogEnd: number, range: number, flashOn: boolean): 
 	return if flashOn then math.max(fogEnd, range * 1.15) else fogEnd
 end
 
--- Геометрия видимого луча: длина = Range, ширина конца по углу конуса.
-function DepthLight.beamSize(range: number, angleDeg: number)
-	return { length = range, endWidth = 2 * range * math.tan(math.rad(angleDeg / 2)) * 0.6 }
-end
-
 return DepthLight

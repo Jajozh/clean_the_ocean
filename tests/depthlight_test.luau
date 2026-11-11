@@ -114,9 +114,9 @@ test("depthlight: water colour goes from light blue (level 1) to nearly black (l
 	assert(deep[1] + deep[2] + deep[3] <= 0.08, "deep water is not dark")
 end)
 
-test("depthlight: flashlight is a narrower, bright cone", function()
+test("depthlight: flashlight is a wide, soft cone", function()
 	for _, l in cfg.Flashlight.Levels do
-		assert(l.Angle <= 70 and l.Angle >= 30)
+		assert(l.Angle <= 80 and l.Angle >= 30)
 	end
 end)
 

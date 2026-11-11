@@ -16,6 +16,6 @@ return {
 	-- Levels[n] выбирается атрибутом игрока FlashlightLevel (по умолчанию 1).
 	Flashlight = {
 		Key = "F",
-		Levels = { { Range = 60, Brightness = 3, Angle = 55 }, { Range = 95, Brightness = 4, Angle = 60 }, { Range = 140, Brightness = 5, Angle = 65 } },
+		Levels = { { Range = 60, Brightness = 2.5, Angle = 70 }, { Range = 95, Brightness = 3.5, Angle = 75 }, { Range = 140, Brightness = 4.5, Angle = 80 } },
 	},
 }
