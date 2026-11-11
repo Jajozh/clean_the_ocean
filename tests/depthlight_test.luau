@@ -35,10 +35,10 @@ test("depthlight: level 3 (depth >= 300) is pitch black without a flashlight", f
 end)
 
 test("depthlight: level 2 (around 136) is dark but still visible", function()
-	for _, d in { 120, 136, 200 } do
+	for _, d in { 136, 180, 200 } do
 		local v = DepthLight.at(d)
-		assert(v.brightness >= 0.12 and v.brightness <= 0.3, ("brightness %.2f at %d"):format(v.brightness, d))
-		assert(v.ambient[3] >= 0.08, "ambient too dark at " .. d)
+		assert(v.brightness >= 0.04 and v.brightness <= 0.13, ("brightness %.2f at %d"):format(v.brightness, d))
+		assert(v.ambient[3] >= 0.04, "ambient too dark at " .. d)
 	end
 end)
 
@@ -100,12 +100,26 @@ end)
 
 test("depthlight: sky light (EnvironmentDiffuse/Specular scale) is full at the surface and exactly 0 on level 3", function()
 	assert(DepthLight.at(0).envScale == 1)
-	assert(DepthLight.at(136).envScale <= 0.3 and DepthLight.at(136).envScale > 0)
+	assert(DepthLight.at(136).envScale <= 0.12 and DepthLight.at(136).envScale > 0)
 	for _, d in { 295, 300, 400 } do
 		assert(DepthLight.at(d).envScale == 0, "envScale at " .. d)
 		local w = DepthLight.at(d).waterColor
 		assert(w[1] == 0 and w[2] == 0 and w[3] <= 0.01, "water at " .. d)
 	end
+end)
+
+test("depthlight: looking down counts as being deeper (nothing visible below), above water and looking up unchanged", function()
+	local LOOK = cfg.LookDown
+	assert(LOOK >= 150)
+	assert(DepthLight.effectiveDepth(-5, -1) == -5, "above water must not change")
+	assert(DepthLight.effectiveDepth(50, 0) == 50, "horizontal look unchanged")
+	assert(DepthLight.effectiveDepth(50, 1) == 50, "looking up unchanged")
+	assert(DepthLight.effectiveDepth(50, -1) == 50 + LOOK, "straight down adds LookDown")
+	assert(DepthLight.effectiveDepth(50, -0.5) == 50 + LOOK / 2)
+	-- from level 1 looking straight down: at least level-2 darkness; from level 2 looking down: pitch black
+	assert(DepthLight.at(DepthLight.effectiveDepth(5, -1)).brightness <= 0.13)
+	local v = DepthLight.at(DepthLight.effectiveDepth(136, -1))
+	assert(v.brightness == 0 and v.envScale == 0, "level 2 looking down is not black")
 end)
 
 return true

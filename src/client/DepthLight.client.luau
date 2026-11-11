@@ -83,7 +83,7 @@ while true do
 	task.wait(STEP)
 	local camera = workspace.CurrentCamera
 	if camera then
-		local t = targetFor(SURFACE_Y - camera.CFrame.Position.Y)
+		local t = targetFor(DepthLight.effectiveDepth(SURFACE_Y - camera.CFrame.Position.Y, camera.CFrame.LookVector.Y))
 		local n = {}
 		for k, v in cur do
 			n[k] = if typeof(v) == "Color3" then lerpColor(v, t[k]) else v + (t[k] - v) * LERP

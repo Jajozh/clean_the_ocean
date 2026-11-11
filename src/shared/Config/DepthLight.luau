@@ -5,11 +5,13 @@ return {
 		{ depth = 0, brightness = 1, ambient = { 0.55, 0.65, 0.75 }, fogEnd = 1500, fogColor = { 0.10, 0.45, 0.70 }, atmosphereDensity = 0.20, tint = { 1, 1, 1 } , waterColor = { 0.16, 0.50, 0.75 } , envScale = 1 },
 		{ depth = 5, brightness = 0.92, ambient = { 0.50, 0.62, 0.74 }, fogEnd = 1200, fogColor = { 0.10, 0.44, 0.69 }, atmosphereDensity = 0.22, tint = { 0.97, 0.99, 1 } , waterColor = { 0.15, 0.48, 0.73 } , envScale = 0.95 },
 		{ depth = 70, brightness = 0.5, ambient = { 0.18, 0.30, 0.50 }, fogEnd = 500, fogColor = { 0.06, 0.28, 0.52 }, atmosphereDensity = 0.3, tint = { 0.88, 0.94, 1 } , waterColor = { 0.06, 0.26, 0.44 } , envScale = 0.5 },
-		{ depth = 136, brightness = 0.2, ambient = { 0.09, 0.16, 0.30 }, fogEnd = 220, fogColor = { 0.03, 0.14, 0.32 }, atmosphereDensity = 0.4, tint = { 0.8, 0.88, 1 } , waterColor = { 0.02, 0.10, 0.18 } , envScale = 0.2 },
-		{ depth = 230, brightness = 0.13, ambient = { 0.08, 0.12, 0.22 }, fogEnd = 140, fogColor = { 0.02, 0.08, 0.2 }, atmosphereDensity = 0.5, tint = { 0.7, 0.8, 1 } , waterColor = { 0.01, 0.05, 0.09 } , envScale = 0.08 },
+		{ depth = 136, brightness = 0.1, ambient = { 0.05, 0.09, 0.17 }, fogEnd = 200, fogColor = { 0.03, 0.14, 0.32 }, atmosphereDensity = 0.4, tint = { 0.8, 0.88, 1 } , waterColor = { 0.02, 0.10, 0.18 } , envScale = 0.1 },
+		{ depth = 230, brightness = 0.06, ambient = { 0.03, 0.05, 0.10 }, fogEnd = 140, fogColor = { 0.02, 0.08, 0.2 }, atmosphereDensity = 0.5, tint = { 0.7, 0.8, 1 } , waterColor = { 0.01, 0.05, 0.09 } , envScale = 0.04 },
 		{ depth = 295, brightness = 0, ambient = { 0, 0, 0 }, fogEnd = 70, fogColor = { 0, 0, 0 }, atmosphereDensity = 0.7, tint = { 0.45, 0.5, 0.7 } , waterColor = { 0, 0, 0 }, envScale = 0 },
 		{ depth = 400, brightness = 0, ambient = { 0, 0, 0 }, fogEnd = 60, fogColor = { 0, 0, 0 }, atmosphereDensity = 0.8, tint = { 0.4, 0.45, 0.7 } , waterColor = { 0, 0, 0.01 } , envScale = 0 },
 	},
+	-- Взгляд вниз считается погружением глубже на LookDown * (-LookVector.Y) студов: сверху вниз ничего не видно.
+	LookDown = 200,
 	-- PROTOTYPE: фонарь на голове. Key = имя Enum.KeyCode.
 	Flashlight = { Range = 90, Brightness = 3, Angle = 55, Key = "F" },
 }
