@@ -51,6 +51,7 @@ local function applyLevel()
 	discData = DepthLight.coneDiscs(l.Range, l.Angle, DISCS)
 	for i, dd in discData do
 		discs[i].Size = Vector3.new(dd.thickness, dd.radius * 2, dd.radius * 2)
+		discs[i].Transparency = dd.transparency
 	end
 end
 local function applyOn()

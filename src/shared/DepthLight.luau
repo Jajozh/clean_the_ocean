@@ -48,7 +48,9 @@ function DepthLight.coneDiscs(range: number, angleDeg: number, n: number)
 	local list = {}
 	for i = 1, n do
 		local dist = from + step * (i - 1)
-		list[i] = { dist = dist, radius = dist * k, thickness = step }
+		local along = (i - 1) / (n - 1)
+		-- яркость падает квадратично к концу: у лампы заметно, на конце 0 (мягкий край, не диск)
+		list[i] = { dist = dist, radius = dist * k, thickness = step, transparency = 1 - 0.06 * (1 - along) ^ 2 }
 	end
 	return list
 end

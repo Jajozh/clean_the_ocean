@@ -171,6 +171,11 @@ test("cone: discs along the axis, straight cone from ConeStart to range * ConeLe
 		end
 	end
 	assert(DepthLight.coneDiscs(95, 20, n)[n].radius < discs[n].radius, "narrow angle -> narrow cone")
+	-- свет рассеивается и затухает вдоль луча: у источника ярче, к концу исчезает (без жёсткого круга при взгляде сзади)
+	assert(discs[1].transparency <= 0.96 and discs[n].transparency >= 0.999, "beam must fade out along the axis")
+	for i = 2, n do
+		assert(discs[i].transparency >= discs[i - 1].transparency, "beam gets brighter along the axis")
+	end
 end)
 
 return true
