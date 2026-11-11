@@ -69,7 +69,9 @@ RunService.RenderStepped:Connect(function()
 	-- «из глаз»: у головы игрока (в 3-м лице камера сзади, свет от неё бил бы мимо), направление по взгляду камеры.
 	local head = player.Character and player.Character:FindFirstChild("Head")
 	local look = camera.CFrame.LookVector
-	local origin = if head then head.Position + look * 0.8 else camera.CFrame.Position + look * 0.5
+	-- фонарь у правого плеча и чуть ниже глаз: из-за спины луч уходит вперёд шлейфом, а не кругом перед лицом
+	local right = camera.CFrame.RightVector
+	local origin = if head then head.Position + look * 0.8 + right * 1.1 + Vector3.new(0, -0.5, 0) else camera.CFrame.Position + look * 0.5
 	lamp.CFrame = CFrame.lookAt(origin, origin + look)
 	lamp.Parent = workspace
 	-- Конус виден, только когда фонарь включён и камера под водой.

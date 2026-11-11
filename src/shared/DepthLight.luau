@@ -41,10 +41,11 @@ end
 -- Видимый конус света в воде: диски вдоль оси лампы. ConeLength = доля дальности, ConeStart = отступ от глаз в студах.
 DepthLight.coneLength = 0.8
 DepthLight.coneStart = 3
+DepthLight.shaftAngle = 10 -- видимый луч уже самого конуса света: тонкий шлейф вперёд, а не круг перед глазами
 
 function DepthLight.coneDiscs(range: number, angleDeg: number, n: number)
 	local from, to = DepthLight.coneStart, range * DepthLight.coneLength
-	local step, k = (to - from) / (n - 1), math.tan(math.rad(angleDeg / 2))
+	local step, k = (to - from) / (n - 1), math.tan(math.rad(math.min(angleDeg, DepthLight.shaftAngle) / 2))
 	local list = {}
 	for i = 1, n do
 		local dist = from + step * (i - 1)

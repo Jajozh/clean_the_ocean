@@ -160,7 +160,8 @@ test("cone: discs along the axis, straight cone from ConeStart to range * ConeLe
 	local n = 24
 	local discs = DepthLight.coneDiscs(95, 34, n)
 	assert(#discs == n)
-	local k = math.tan(math.rad(34 / 2))
+	local k = math.tan(math.rad(math.min(34, DepthLight.shaftAngle) / 2))
+	assert(DepthLight.shaftAngle <= 12, "the visible shaft must be a narrow beam, not a wide disc")
 	assert(discs[1].dist >= 3, "the cone must start away from the eyes (no near-plane clipping)")
 	assert(math.abs(discs[n].dist - 95 * DepthLight.coneLength) < 1e-6)
 	for i = 1, n do
@@ -170,7 +171,7 @@ test("cone: discs along the axis, straight cone from ConeStart to range * ConeLe
 			assert(math.abs(discs[i].thickness - (discs[i].dist - discs[i - 1].dist)) < 1e-6, "gap between discs")
 		end
 	end
-	assert(DepthLight.coneDiscs(95, 20, n)[n].radius < discs[n].radius, "narrow angle -> narrow cone")
+	assert(DepthLight.coneDiscs(95, 6, n)[n].radius < discs[n].radius, "narrower than the shaft angle -> narrower shaft")
 	-- свет рассеивается и затухает вдоль луча: у источника ярче, к концу исчезает (без жёсткого круга при взгляде сзади)
 	assert(discs[1].transparency <= 0.96 and discs[n].transparency >= 0.999, "beam must fade out along the axis")
 	for i = 2, n do
