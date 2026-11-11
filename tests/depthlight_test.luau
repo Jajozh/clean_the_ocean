@@ -155,4 +155,22 @@ test("light: formula reproduces the level feel: level 2 floor ~1% sun (ambient ~
 	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
 end)
 
+-- Видимый конус света в воде: стопка тонких полупрозрачных дисков вдоль оси, радиус растёт линейно (диск i шириной ровно в шаг, без зазоров).
+test("cone: discs along the axis, straight cone from ConeStart to range * ConeLength, no gaps", function()
+	local n = 24
+	local discs = DepthLight.coneDiscs(95, 34, n)
+	assert(#discs == n)
+	local k = math.tan(math.rad(34 / 2))
+	assert(discs[1].dist >= 3, "the cone must start away from the eyes (no near-plane clipping)")
+	assert(math.abs(discs[n].dist - 95 * DepthLight.coneLength) < 1e-6)
+	for i = 1, n do
+		assert(math.abs(discs[i].radius / discs[i].dist - k) < 1e-6, "not a straight cone")
+		if i > 1 then
+			assert(discs[i].dist > discs[i - 1].dist)
+			assert(math.abs(discs[i].thickness - (discs[i].dist - discs[i - 1].dist)) < 1e-6, "gap between discs")
+		end
+	end
+	assert(DepthLight.coneDiscs(95, 20, n)[n].radius < discs[n].radius, "narrow angle -> narrow cone")
+end)
+
 return true
