@@ -46,8 +46,28 @@ test("depthlight: level 1 is bright", function()
 	assert(DepthLight.at(5).brightness >= 0.9)
 end)
 
-test("depthlight: flashlight reaches far enough and is bright (comfortable at level 2)", function()
-	assert(cfg.Flashlight.Range >= 80 and cfg.Flashlight.Brightness >= 3)
+test("depthlight: flashlight levels grow in range, brightness and angle", function()
+	local L = cfg.Flashlight.Levels
+	assert(#L == 3)
+	assert(L[1].Range == 60 and L[2].Range == 95 and L[3].Range == 140)
+	for i = 2, #L do
+		assert(L[i].Range > L[i - 1].Range and L[i].Brightness > L[i - 1].Brightness and L[i].Angle > L[i - 1].Angle)
+	end
+end)
+
+test("depthlight: tintBrightness is -1 (black) on level 3 without flashlight, normal otherwise", function()
+	for _, d in { 295, 300, 400 } do
+		assert(DepthLight.tintBrightness(0, d, false) == -1)
+		assert(math.abs(DepthLight.tintBrightness(0, d, true) - -0.1) < 1e-9)
+	end
+	assert(math.abs(DepthLight.tintBrightness(0.1, 136, false) - -0.09) < 1e-9)
+	assert(DepthLight.tintBrightness(1, 0, false) == 0)
+end)
+
+test("depthlight: fogEndFor widens fog to the flashlight range only when on", function()
+	assert(DepthLight.fogEndFor(70, 140, true) == 161)
+	assert(DepthLight.fogEndFor(500, 60, true) == 500)
+	assert(DepthLight.fogEndFor(70, 140, false) == 70)
 end)
 
 test("depthlight: no jumps (<= 0.1 brightness per 5 studs)", function()
@@ -85,7 +105,7 @@ test("depthlight: clamps outside the range", function()
 end)
 
 test("depthlight: flashlight config", function()
-	assert(cfg.Flashlight.Range >= 60 and type(cfg.Flashlight.Key) == "string")
+	assert(cfg.Flashlight.Levels[1].Range >= 60 and type(cfg.Flashlight.Key) == "string")
 end)
 
 test("depthlight: water colour goes from light blue (level 1) to nearly black (level 3), like the reference", function()
@@ -95,7 +115,9 @@ test("depthlight: water colour goes from light blue (level 1) to nearly black (l
 end)
 
 test("depthlight: flashlight is a narrower, bright cone", function()
-	assert(cfg.Flashlight.Angle <= 70 and cfg.Flashlight.Angle >= 30)
+	for _, l in cfg.Flashlight.Levels do
+		assert(l.Angle <= 70 and l.Angle >= 30)
+	end
 end)
 
 test("depthlight: sky light (EnvironmentDiffuse/Specular scale) is full at the surface and exactly 0 on level 3", function()
@@ -106,6 +128,13 @@ test("depthlight: sky light (EnvironmentDiffuse/Specular scale) is full at the s
 		local w = DepthLight.at(d).waterColor
 		assert(w[1] == 0 and w[2] == 0 and w[3] <= 0.01, "water at " .. d)
 	end
+end)
+
+test("depthlight: beamSize is range long and widens with the cone angle", function()
+	local b = DepthLight.beamSize(100, 60)
+	assert(b.length == 100)
+	assert(math.abs(b.endWidth - 2 * 100 * math.tan(math.rad(30)) * 0.6) < 1e-6)
+	assert(DepthLight.beamSize(100, 40).endWidth < b.endWidth)
 end)
 
 return true
