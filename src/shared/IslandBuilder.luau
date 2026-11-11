@@ -1,4 +1,4 @@
--- Строит остров v6 (пляж с хабом и базами, трава, ярусные обрывы, пальмы, водопады, подводная часть) и океан в Workspace. Идемпотентно.
+-- Строит остров v8 (песок и плоская трава, пляж с хабом и базами, подводная часть) и океан в Workspace. Идемпотентно.
 -- В edit-режиме Studio require кэширует модуль: чтобы перестроить после правок, клонируй всю папку Shared и вызови require(клон.IslandBuilder).build()
 -- Зависимости берём рядом с модулем (script.Parent), а не по пути ReplicatedStorage.Shared:
 -- тогда клон всей папки Shared целиком получает свежий кэш require.
@@ -16,11 +16,6 @@ local seabed = if Seabed ~= nil and Sea ~= nil then (Seabed :: any).new(Config, 
 -- Нижняя отметка глубокой воды/дна или nil, если морского дна нет.
 local DEEP_Y = if seabed ~= nil then -(2 + Sea.Bottom) else nil
 local DEEP_FLOOR = 20 -- толщина песка под глубокой водой
-
--- Обрывы, водопады, пальмы и кубики v6 пишет другой модуль и Config.Cliff: если их нет, этого просто не строим.
-local CliffModule = Shared:FindFirstChild("Cliff")
-local CliffCls = if CliffModule then require(CliffModule) else nil
-local cliff = if CliffCls ~= nil and (Config :: any).Cliff ~= nil then (CliffCls :: any).new(Config, Shape) else nil
 
 local GROUND_Y = 2 -- верх песка (суша плоская); Layout считает от y = 0, всё остальное стоит на этой высоте
 local SLOT_HEIGHT = 1 -- центр слота на уровне песка, верх на 0.5 выше
@@ -56,20 +51,9 @@ local ROOF_COLOR = Color3.fromRGB(245, 245, 245)
 local STRIPE_RED = Color3.fromRGB(210, 50, 50)
 local STRIPE_GREEN = Color3.fromRGB(60, 180, 80)
 
-local WATERFALL_COLOR = Color3.fromRGB(90, 160, 230)
-local CLIFF_BUDGET = 600
-local DIRT_COLOR = styleColor("dirt", 135, 72, 30)
 local GRASS_COLOR = styleColor("grass", 140, 200, 40)
-local TRUNK_COLOR = styleColor("trunk", 200, 90, 20)
-local LEAF_COLORS = { styleColor("leaf", 235, 245, 60), styleColor("leafDark", 200, 225, 40) }
 local WATER_COLOR = styleColor("water", 30, 190, 225)
-local PALM_BUDGET = 14 -- ~76 Part-ов на пальму
-local COCONUT_COLOR = Color3.fromRGB(110, 70, 40)
-local TUFT_COLORS = { Color3.fromRGB(90, 160, 35), Color3.fromRGB(170, 215, 60) }
-local STAIR_COLOR = Color3.fromRGB(150, 140, 125)
 local PATCH_COLOR = styleColor("sandDark", 205, 150, 95)
-local TUFT_BUDGET = 120
-local FALL_COLOR = Color3.fromRGB(120, 220, 255)
 
 -- Верх суши в мировой точке: Shape:groundY по клетке, если контракт v4 его даёт, иначе плоский GROUND_Y.
 local function groundAt(x: number, z: number): number
@@ -358,123 +342,6 @@ local function decor(part: Part)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-end
-
--- Ступенчатые обрывы: Part на колонку (земля) и травяная плита сверху (внутри высоты колонки, без z-fighting).
-local function buildCliffs(island: Folder): number
-	local f = folder("Cliffs", island)
-	local cell = Config.Cell
-	local cols = (cliff :: any):columns() or {}
-	if #cols > CLIFF_BUDGET then
-		warn(("IslandBuilder: %d cliff columns, building first %d"):format(#cols, CLIFF_BUDGET))
-	end
-	local n = 0
-	for i = 1, math.min(#cols, CLIFF_BUDGET) do
-		local c = cols[i]
-		local w = (c.cx1 - c.cx0 + 1) * cell
-		local x, z = (c.cx0 + c.cx1 + 1) / 2 * cell, (c.cz + 0.5) * cell
-		local dirt = makePart("Cliff", Vector3.new(w, c.h - 1, cell), CFrame.new(x, GROUND_Y + (c.h - 1) / 2, z), DIRT_COLOR, f)
-		dirt.Material = Enum.Material.Plastic
-		skin(dirt, "dirt")
-		local grass = makePart("CliffGrass", Vector3.new(w, 1, cell), CFrame.new(x, GROUND_Y + c.h - 0.5, z), GRASS_COLOR, f)
-		grass.Material = Enum.Material.Grass
-		skin(grass, "grass")
-		for _, p in { dirt, grass } do
-			p.CanCollide = true
-			p.CanQuery = false
-			p.CanTouch = false
-		end
-		n += 2
-	end
-	return n
-end
-
-local function buildWaterfalls(island: Folder): number
-	local list = (cliff :: any):waterfalls() or {}
-	local f = folder("Waterfalls", island)
-	local function piece(name: string, size: Vector3, pos: Vector3, color: Color3, mat: Enum.Material, tr: number)
-		local p = makePart(name, size, CFrame.new(pos), color, f)
-		p.Material = mat
-		p.Transparency = tr
-		decor(p)
-	end
-	for i, w in list do
-		local h = w.topY - w.bottomY
-		local n = 2 + i % 2
-		local bw = w.width / n
-		for k = 1, n do
-			piece("Fall", Vector3.new(bw, h, 2), Vector3.new(w.x - w.width / 2 + (k - 0.5) * bw, w.bottomY + h / 2, w.z), FALL_COLOR, if k % 2 == 0 then Enum.Material.Glass else Enum.Material.Neon, 0.15)
-		end
-		piece("Pool", Vector3.new(w.width * 1.6, 1, w.width), Vector3.new(w.x, w.bottomY + 0.5, w.z + w.width / 2 + 1), WATERFALL_COLOR, Enum.Material.Neon, 0.35)
-		for k = 1, 3 + i % 2 do
-			local dx = (k - 2.5) * w.width / 3
-			piece("Foam", Vector3.new(2.5, 1.5, 2), Vector3.new(w.x + dx, w.bottomY + 1, w.z + 2 + k % 2), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.1)
-		end
-	end
-	return #list
-end
-
--- Пальмы v7: ствол из 4 сегментов 2.4 с изгибом на lean, крона-звезда из 10 листьев по 7 блоков 2x1x2, 2 кокоса.
--- Part-ов на пальму: 4 + 70 + 2 = 76; строим не больше PALM_BUDGET пальм.
-local function buildPalms(island: Folder): number
-	local palms = folder("Palms", island)
-	local list = (cliff :: any):palms() or {}
-	local n = math.min(#list, PALM_BUDGET)
-	if #list > n then
-		warn(("IslandBuilder: %d palms, building first %d"):format(#list, n))
-	end
-	for i = 1, n do
-		local p = list[i]
-		local model = Instance.new("Model")
-		model.Name = "Palm" .. i
-		local function put(name: string, size: Vector3, cf: CFrame, color: Color3)
-			decor(makePart(name, size, cf, color, model))
-		end
-		local segH = p.height / 4
-		local dir = i * 1.3
-		local dx, dz = p.lean * math.cos(dir) / 4, p.lean * math.sin(dir) / 4
-		local cx, cy, cz = p.x, p.y, p.z
-		for k = 1, 4 do
-			-- Каждый следующий сегмент смещён сильнее: изгиб.
-			put("Trunk", Vector3.new(2.4, segH, 2.4), CFrame.new(cx, cy + segH / 2, cz), TRUNK_COLOR)
-			cx, cy, cz = cx + dx * k, cy + segH, cz + dz * k
-		end
-		for k = 0, 9 do
-			local a = k * 2 * math.pi / 10 + i
-			local cf = CFrame.new(cx, cy, cz) * CFrame.Angles(0, a, 0)
-			for j = 1, 7 do
-				-- Блок j сдвинут наружу (до ~12 студов) и опущен по параболе, наклон растёт к концу листа.
-				local out, drop = 1.8 + (j - 1) * 1.7, (j - 1) ^ 2 * 0.2
-				put("Leaf", Vector3.new(2, 1, 2), cf * CFrame.new(out, -drop, 0) * CFrame.Angles(0, 0, -0.1 * (j - 1)), LEAF_COLORS[(k + j) % 2 + 1])
-			end
-		end
-		for k = 0, 1 do
-			put("Coconut", Vector3.new(1.4, 1.4, 1.4), CFrame.new(cx + (k - 0.5) * 1.8, cy - 1.6, cz + (k - 0.5) * 0.8), COCONUT_COLOR)
-		end
-		model.Parent = palms
-	end
-	return n
-end
-
-local function buildTufts(island: Folder): number
-	local f = folder("Tufts", island)
-	local list = (cliff :: any):tufts() or {}
-	local n = math.min(#list, TUFT_BUDGET)
-	for i = 1, n do
-		local t = list[i]
-		decor(makePart("Tuft", Vector3.new(1.5, 1.5, 1.5), CFrame.new(t.x, t.y + 0.75, t.z), TUFT_COLORS[i % 2 + 1], f))
-	end
-	return n
-end
-
-local function buildStairs(island: Folder): number
-	local f = folder("Stairs", island)
-	local list = (cliff :: any):stairs() or {}
-	for _, st in list do
-		local p = makePart("Stair", Vector3.new(10, 1, 4), CFrame.new(st.x, st.y - 0.5, st.z), STAIR_COLOR, f)
-		p.Material = Enum.Material.Slate
-	end
-	return #list
 end
 
 -- 6..8 плит тёмного песка: плита целиком на песке (4 угла по Shape:kind), вне баз и хаба. Детерминированно по индексу.
@@ -946,14 +813,6 @@ local function build(options: { showBarriers: boolean? }?)
 	buildBases(island)
 	buildHub(island)
 	buildSpawns(island)
-	local palmCount, cliffParts, waterfallCount, tuftCount, stairCount = 0, 0, 0, 0, 0
-	if cliff ~= nil then
-		cliffParts = buildCliffs(island)
-		waterfallCount = buildWaterfalls(island)
-		palmCount = buildPalms(island)
-		tuftCount = buildTufts(island)
-		stairCount = buildStairs(island)
-	end
 	buildSandPatches(island)
 	applyWaterAndLight()
 	buildBarrier(island, showBarriers)
@@ -975,12 +834,7 @@ local function build(options: { showBarriers: boolean? }?)
 		parts = parts,
 		seconds = os.clock() - started,
 		landRuns = landRuns,
-		palms = palmCount,
 		barriers = barriers,
-		cliffParts = cliffParts,
-		waterfalls = waterfallCount,
-		tufts = tuftCount,
-		stairs = stairCount,
 		pillars = pillarCount,
 		slabs = slabCount,
 		deepWater = seabed ~= nil,
