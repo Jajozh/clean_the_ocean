@@ -41,7 +41,7 @@ end
 -- Взвесь в воде: крошечные Part-ы вокруг игрока. SpotLight освещает детали (частицы ParticleEmitter он не освещает),
 -- поэтому в конусе они блестят, а вне конуса чёрные: луч виден как россыпь бликов.
 function DepthLight.dustParams(range: number)
-	return { count = 350, box = range * 1.6, size = 0.22 }
+	return { count = 350, box = range * 1.6, size = 0.45 }
 end
 
 -- Детерминированные смещения мотыльков в коробке box x (0.6 box по y) x box вокруг игрока (xorshift).
