@@ -91,4 +91,14 @@ test("v8: barrier never walls bay water inside the swim width, playable land sta
 	assert(not wall[cellOf(0) .. "," .. (cellOf(swim.minZ) - 1)] or not shape:isLand(0, cellOf(swim.minZ) - 1), "beach centre walled")
 end)
 
+test("v8: island is cropped to the bases: 16..32 studs of land beyond the outer base corners on each side", function()
+	local b = shape:bounds()
+	local half = 0
+	for i = 1, cfg.MaxPlayers do
+		half = math.max(half, math.abs(layout:basePosition(i).x) + cfg.Base.Width / 2)
+	end
+	assert(b.minX <= -(half + 16) and b.minX >= -(half + 32), "west edge " .. b.minX .. " for half " .. half)
+	assert(b.maxX >= half + 16 and b.maxX <= half + 32, "east edge " .. b.maxX .. " for half " .. half)
+end)
+
 return true
