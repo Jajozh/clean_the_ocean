@@ -47,7 +47,7 @@ end
 
 -- Слои видимого конуса: наружный широкий и слабый, к ядру уже и ярче (transparency меньше = ярче).
 local LAYER_WIDTH = { 1, 0.7, 0.45, 0.22 }
-local LAYER_TRANSPARENCY = { 0.94, 0.9, 0.84, 0.72 }
+local LAYER_TRANSPARENCY = { 0.9, 0.8, 0.66, 0.45 }
 
 function DepthLight.beamLayers(range: number, angleDeg: number)
 	local full = 2 * range * math.tan(math.rad(angleDeg / 2)) * 0.8
