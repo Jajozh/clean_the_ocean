@@ -38,20 +38,17 @@ function DepthLight.tintBrightness(brightness: number): number
 	return (brightness - 1) * 0.1
 end
 
--- Видимый луч в воде: Beam с мягкой текстурой (Flashlight.BeamTexture). Длина 0.8 дальности, ширина по углу не шире shaftAngle.
-DepthLight.shaftAngle = 12
-
-function DepthLight.beamLength(range: number): number
-	return range * 0.8
-end
-
--- Слои луча: гало (широкое, слабое) и ядро (узкое, ярче). transparency у лампы, к концу луч растворяется.
-function DepthLight.beamLayers(range: number, angleDeg: number)
-	local length = DepthLight.beamLength(range)
-	local full = 2 * length * math.tan(math.rad(math.min(angleDeg, DepthLight.shaftAngle) / 2))
+-- Взвесь в воде: мелкие частицы вокруг игрока. Сами не светятся (LightEmission 0), их освещает конус фонаря (LightInfluence 1),
+-- поэтому луч виден как россыпь бликов в конусе, а вне конуса частицы чёрные.
+function DepthLight.dustParams(range: number)
 	return {
-		{ width0 = 0.8, width1 = full, transparency = 0.6 },
-		{ width0 = 0.3, width1 = full * 0.3, transparency = 0.12 },
+		boxSize = range * 1.8, -- объём взвеси вокруг камеры
+		lifetime = 10,
+		rate = 70,
+		size = 0.25,
+		speed = 0.6,
+		lightInfluence = 1,
+		lightEmission = 0,
 	}
 end
 

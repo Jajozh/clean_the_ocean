@@ -155,19 +155,19 @@ test("light: formula reproduces the level feel: level 2 floor ~1% sun (ambient ~
 	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
 end)
 
--- Видимый луч в воде: Beam (лента к камере) с мягкой гауссовой текстурой; слои: широкое слабое гало и узкое яркое ядро.
-test("beam: texture asset is configured, layers are a wide faint halo and a narrow bright core", function()
-	assert(string.match(cfg.Flashlight.BeamTexture, "^rbxassetid://%d+$"), "beam texture asset id")
-	assert(DepthLight.beamLength(95) == 95 * 0.8)
-	local layers = DepthLight.beamLayers(95, 34)
-	assert(#layers == 2)
-	local halo, core = layers[1], layers[2]
-	assert(halo.width1 > core.width1 and halo.width0 >= core.width0)
-	assert(core.transparency < halo.transparency, "core must be brighter than the halo")
-	assert(math.abs(halo.width1 - 2 * DepthLight.beamLength(95) * math.tan(math.rad(math.min(34, DepthLight.shaftAngle) / 2))) < 1e-6)
-	assert(DepthLight.beamLayers(95, 6)[1].width1 < halo.width1, "narrower angle -> narrower beam")
-	assert(DepthLight.shaftAngle <= 14, "visible beam must be narrower than the light cone")
-	assert((DepthLight :: any).particleBeam == nil and (DepthLight :: any).coneDiscs == nil, "no particle/disc beams left")
+-- Обычный фонарик: только SpotLight. Видимость луча в воде даёт взвесь: мелкие частицы, которые подсвечивает конус (LightInfluence = 1).
+test("dust: small lit particles around the player, bright only inside the flashlight cone", function()
+	local d = DepthLight.dustParams(95)
+	assert(d.lightInfluence == 1 and d.lightEmission == 0, "particles must be lit by the flashlight, not glow on their own")
+	assert(d.size >= 0.1 and d.size <= 0.5, "dust must be tiny")
+	assert(d.boxSize >= 95 * 1.5, "dust volume must cover the whole cone")
+	assert(d.lifetime >= 8 and d.lifetime <= 14 and d.rate >= 40)
+	assert(d.speed <= 2, "dust drifts slowly")
+	assert(DepthLight.dustParams(140).boxSize > d.boxSize, "longer flashlight needs a bigger dust volume")
+	for _, gone in { "beamLayers", "beamLength", "shaftAngle", "particleBeam", "coneDiscs" } do
+		assert((DepthLight :: any)[gone] == nil, gone .. " must be gone")
+	end
+	assert((cfg.Flashlight :: any).BeamTexture == nil, "no beam texture any more")
 end)
 
 return true
