@@ -32,9 +32,27 @@ test("loot: different players get different lists", function()
 	assert(Loot.seedFor(1, 1) ~= Loot.seedFor(1, 2), "epoch does not change the seed")
 end)
 
-test("loot: Count items, ids 1..Count, known types", function()
+local function total()
+	local n = 0
+	for _, z in cfg.Zones do
+		n += z.Count
+	end
+	return n
+end
+
+local function zoneOf(n: number)
+	for _, z in cfg.Zones do
+		if z.id == n then
+			return z
+		end
+	end
+	error("no zone " .. n)
+end
+
+test("loot: total = sum of zone Counts, ids 1..N, known types, zone 1 first", function()
 	local list = listFor(7)
-	assert(#list == cfg.Count, "count " .. #list)
+	assert(#list == total(), "count " .. #list)
+	assert(zoneOf(3).Count == 400 and zoneOf(1).Count == 1500)
 	local types = {}
 	for _, t in cfg.Types do
 		types[t.id] = true
@@ -42,20 +60,45 @@ test("loot: Count items, ids 1..Count, known types", function()
 	for i, item in list do
 		assert(item.id == i, "id is not the index at " .. i)
 		assert(types[item.type], "unknown type " .. tostring(item.type))
+		assert(item.zone == (if i <= zoneOf(1).Count then 1 else 3), "bad zone at " .. i)
 	end
 end)
 
-test("loot: every item is inside the swim zone and the depth range", function()
+test("loot: zone 1 is inside the swim zone and its depth range", function()
+	local z = zoneOf(1)
 	for _, item in listFor(7) do
-		assert(item.x >= swim.minX + cfg.Margin and item.x <= swim.maxX - cfg.Margin, "x outside swim zone")
-		assert(item.z >= swim.minZ + cfg.Margin and item.z <= swim.maxZ - cfg.Margin, "z outside swim zone")
-		local depth = cfg.SurfaceY - item.y
-		assert(depth >= cfg.Depth.min and depth <= cfg.Depth.max, "bad depth " .. depth)
+		if item.zone == 1 then
+			assert(item.x >= swim.minX + z.Margin and item.x <= swim.maxX - z.Margin, "x outside swim zone")
+			assert(item.z >= swim.minZ + z.Margin and item.z <= swim.maxZ - z.Margin, "z outside swim zone")
+			local depth = cfg.SurfaceY - item.y
+			assert(depth >= z.Depth.min and depth <= z.Depth.max, "bad depth " .. depth)
+		end
 	end
+end)
+
+test("loot: zone 3 is inside its own area and depth range", function()
+	local z, n = zoneOf(3), 0
+	assert(z.Area.minX == -120 and z.Area.maxX == 120 and z.Area.minZ == 330 and z.Area.maxZ == 610)
+	assert(z.Depth.min == 296 and z.Depth.max == 304)
+	for _, item in listFor(7) do
+		if item.zone == 3 then
+			n += 1
+			assert(item.x >= z.Area.minX and item.x <= z.Area.maxX, "x outside area")
+			assert(item.z >= z.Area.minZ and item.z <= z.Area.maxZ, "z outside area")
+			local depth = cfg.SurfaceY - item.y
+			assert(depth >= z.Depth.min and depth <= z.Depth.max, "bad depth " .. depth)
+		end
+	end
+	assert(n == z.Count, "zone 3 count " .. n)
 end)
 
 test("loot: items are spread over the zone, not clumped", function()
-	local list = listFor(7)
+	local list = {}
+	for _, item in listFor(7) do
+		if item.zone == 1 then
+			table.insert(list, item)
+		end
+	end
 	local cx, cz = (swim.minX + swim.maxX) / 2, (swim.minZ + swim.maxZ) / 2
 	local q = { 0, 0, 0, 0 }
 	for _, item in list do

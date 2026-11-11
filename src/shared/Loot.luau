@@ -21,19 +21,25 @@ function Loot.generate(cfg, swim, seed: number)
 	for _ = 1, 8 do -- прогрев: близкие seed дают похожие первые значения
 		r()
 	end
-	local x0, x1 = swim.minX + cfg.Margin, swim.maxX - cfg.Margin
-	local z0, z1 = swim.minZ + cfg.Margin, swim.maxZ - cfg.Margin
-	local d0, d1 = cfg.Depth.min, cfg.Depth.max
 	local nTypes = #cfg.Types
 	local list = {}
-	for i = 1, cfg.Count do
-		list[i] = {
-			id = i,
-			x = x0 + r() * (x1 - x0),
-			y = cfg.SurfaceY - (d0 + r() * (d1 - d0)),
-			z = z0 + r() * (z1 - z0),
-			type = cfg.Types[math.min(nTypes, 1 + math.floor(r() * nTypes))].id,
-		}
+	for _, zone in cfg.Zones do
+		local m = zone.Margin or 0
+		local area = zone.Area or swim
+		local x0, x1 = area.minX + m, area.maxX - m
+		local z0, z1 = area.minZ + m, area.maxZ - m
+		local d0, d1 = zone.Depth.min, zone.Depth.max
+		for _ = 1, zone.Count do
+			local i = #list + 1
+			list[i] = {
+				id = i,
+				zone = zone.id,
+				x = x0 + r() * (x1 - x0),
+				y = cfg.SurfaceY - (d0 + r() * (d1 - d0)),
+				z = z0 + r() * (z1 - z0),
+				type = cfg.Types[math.min(nTypes, 1 + math.floor(r() * nTypes))].id,
+			}
+		end
 	end
 	return list
 end
@@ -60,7 +66,7 @@ function Loot.pickup(cfg, list, state, id, charPos)
 	return true
 end
 
--- ponytail: линейный скан 1500 штук; клиент зовёт раз в нажатие E, сетка не нужна.
+-- ponytail: линейный скан ~1900 штук; клиент зовёт раз в нажатие E, сетка не нужна.
 function Loot.nearest(cfg, list, collected, pos)
 	local best, bestD = nil, cfg.PickupRadius
 	for _, item in list do
