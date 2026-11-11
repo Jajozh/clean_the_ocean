@@ -35,7 +35,7 @@ test("depthlight: level 3 (depth >= 300) is pitch black without a flashlight", f
 end)
 
 test("depthlight: level 2 (around 136) is dark but still visible", function()
-	for _, d in { 136, 180, 200 } do
+	for _, d in { 136, 150, 165 } do
 		local v = DepthLight.at(d)
 		assert(v.brightness >= 0.04 and v.brightness <= 0.13, ("brightness %.2f at %d"):format(v.brightness, d))
 		assert(v.ambient[3] >= 0.04, "ambient too dark at " .. d)
@@ -89,12 +89,6 @@ test("depthlight: colors within 0..1", function()
 		ok(v.tint)
 		ok(v.waterColor)
 	end)
-	for _, k in cfg.keys do
-		ok(k.waterColor)
-		ok(k.ambient)
-		ok(k.fogColor)
-		ok(k.tint)
-	end
 end)
 
 test("depthlight: clamps outside the range", function()
@@ -132,6 +126,31 @@ end)
 
 test("depthlight: flashlight is a plain light cone: no beam helper left", function()
 	assert((DepthLight :: any).beamSize == nil)
+end)
+
+-- Закон Бера-Ламберта: на каждый метр воды после StartM теряется одна и та же доля света.
+local MPS = require("../src/shared/Config/Layers").metersPerStud
+
+test("light: no attenuation above StartM, then the same fraction is lost per metre (exponential)", function()
+	local L = cfg.Light
+	assert(L.StartM == 3 and L.K[1] > L.K[2] and L.K[2] > L.K[3], "red must fade faster than green and blue")
+	assert(DepthLight.at(L.StartM / MPS).brightness == 1, "light is lost before StartM")
+	local expected = math.exp(-L.K[2])
+	for _, m in { 6, 12, 20, 30, 45 } do
+		local a, b = DepthLight.at(m / MPS).brightness, DepthLight.at((m + 1) / MPS).brightness
+		assert(math.abs(b / a - expected) < 1e-6, ("ratio per metre at %d m: %.5f vs %.5f"):format(m, b / a, expected))
+	end
+end)
+
+test("light: red is absorbed faster than blue (water turns blue with depth)", function()
+	local top, deep = DepthLight.at(0).ambient, DepthLight.at(20 / MPS).ambient
+	assert(deep[1] / top[1] < deep[3] / top[3], "red did not fade faster than blue")
+end)
+
+test("light: formula reproduces the level feel: level 2 floor ~10%, level 3 floor black, no leftover key table", function()
+	assert(math.abs(DepthLight.at(136).brightness - 0.11) < 0.03)
+	assert(DepthLight.at(307).brightness == 0)
+	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
 end)
 
 return true
