@@ -38,4 +38,22 @@ function DepthLight.at(depth: number)
 	}
 end
 
+-- Яркость ColorCorrection: на уровне 3 (>= 295) без фонаря полностью чёрное.
+function DepthLight.tintBrightness(brightness: number, depth: number, flashOn: boolean): number
+	if depth >= keys[#keys - 1].depth and not flashOn then
+		return -1
+	end
+	return (brightness - 1) * 0.1
+end
+
+-- Туман не должен съедать конус фонаря.
+function DepthLight.fogEndFor(fogEnd: number, range: number, flashOn: boolean): number
+	return if flashOn then math.max(fogEnd, range * 1.15) else fogEnd
+end
+
+-- Геометрия видимого луча: длина = Range, ширина конца по углу конуса.
+function DepthLight.beamSize(range: number, angleDeg: number)
+	return { length = range, endWidth = 2 * range * math.tan(math.rad(angleDeg / 2)) * 0.6 }
+end
+
 return DepthLight

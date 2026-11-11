@@ -13,5 +13,9 @@ return {
 	-- Завеса: чёрные плиты каждые Step студов до Bottom, шириной Size вокруг центра. Сверху вниз глубже = темнее, дно следующего уровня не видно.
 	Veil = { Step = 25, Bottom = 325, Size = 1600, CenterX = 0, CenterZ = 150 },
 	-- PROTOTYPE: фонарь на голове. Key = имя Enum.KeyCode.
-	Flashlight = { Range = 90, Brightness = 3, Angle = 55, Key = "F" },
+	-- Levels[n] выбирается атрибутом игрока FlashlightLevel (по умолчанию 1).
+	Flashlight = {
+		Key = "F",
+		Levels = { { Range = 60, Brightness = 3, Angle = 55 }, { Range = 95, Brightness = 4, Angle = 60 }, { Range = 140, Brightness = 5, Angle = 65 } },
+	},
 }
