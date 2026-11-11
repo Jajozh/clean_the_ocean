@@ -21,7 +21,7 @@ function DepthLight.at(depth: number)
 	local f3 = { t[1] * fade, t[2] * fade, t[3] * fade }
 	local s, dim = L.Surface, 1 - t[2] -- dim: доля потерянного света (0 на поверхности)
 	return {
-		brightness = t[2] * fade,
+		brightness = (t[2] ^ L.SunPower) * fade,
 		ambient = scale3(s.ambient, f3),
 		fogEnd = math.max(L.FogMin, s.fogEnd * math.exp(-L.FogK * m)),
 		fogColor = scale3(s.fogColor, f3),
@@ -43,6 +43,19 @@ end
 -- Туман не должен съедать конус фонаря.
 function DepthLight.fogEndFor(fogEnd: number, range: number, flashOn: boolean): number
 	return if flashOn then math.max(fogEnd, range * 1.15) else fogEnd
+end
+
+-- Слои видимого конуса: наружный широкий и слабый, к ядру уже и ярче (transparency меньше = ярче).
+local LAYER_WIDTH = { 1, 0.7, 0.45, 0.22 }
+local LAYER_TRANSPARENCY = { 0.94, 0.9, 0.84, 0.72 }
+
+function DepthLight.beamLayers(range: number, angleDeg: number)
+	local full = 2 * range * math.tan(math.rad(angleDeg / 2)) * 0.8
+	local list = {}
+	for i, w in LAYER_WIDTH do
+		list[i] = { endWidth = full * w, transparency = LAYER_TRANSPARENCY[i] }
+	end
+	return list
 end
 
 return DepthLight

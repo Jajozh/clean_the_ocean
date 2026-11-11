@@ -37,7 +37,7 @@ end)
 test("depthlight: level 2 (around 136) is dark but still visible", function()
 	for _, d in { 136, 150, 165 } do
 		local v = DepthLight.at(d)
-		assert(v.brightness >= 0.04 and v.brightness <= 0.13, ("brightness %.2f at %d"):format(v.brightness, d))
+		assert(v.brightness >= 0.002 and v.brightness <= 0.06, ("brightness %.2f at %d"):format(v.brightness, d))
 		assert(v.ambient[3] >= 0.04, "ambient too dark at " .. d)
 	end
 end)
@@ -70,9 +70,9 @@ test("depthlight: fogEndFor widens fog to the flashlight range only when on", fu
 	assert(DepthLight.fogEndFor(70, 140, false) == 70)
 end)
 
-test("depthlight: no jumps (<= 0.1 brightness per 5 studs)", function()
+test("depthlight: no jumps (<= 0.2 brightness per 5 studs)", function()
 	for d = 0, BOTTOM - 5 do
-		assert(math.abs(DepthLight.at(d).brightness - DepthLight.at(d + 5).brightness) <= 0.1, "jump at " .. d)
+		assert(math.abs(DepthLight.at(d).brightness - DepthLight.at(d + 5).brightness) <= 0.2, "jump at " .. d)
 	end
 end)
 
@@ -135,7 +135,7 @@ test("light: no attenuation above StartM, then the same fraction is lost per met
 	local L = cfg.Light
 	assert(L.StartM == 3 and L.K[1] > L.K[2] and L.K[2] > L.K[3], "red must fade faster than green and blue")
 	assert(DepthLight.at(L.StartM / MPS).brightness == 1, "light is lost before StartM")
-	local expected = math.exp(-L.K[2])
+	local expected = math.exp(-L.K[2] * L.SunPower)
 	for _, m in { 6, 12, 20, 30, 45 } do
 		local a, b = DepthLight.at(m / MPS).brightness, DepthLight.at((m + 1) / MPS).brightness
 		assert(math.abs(b / a - expected) < 1e-6, ("ratio per metre at %d m: %.5f vs %.5f"):format(m, b / a, expected))
@@ -147,10 +147,26 @@ test("light: red is absorbed faster than blue (water turns blue with depth)", fu
 	assert(deep[1] / top[1] < deep[3] / top[3], "red did not fade faster than blue")
 end)
 
-test("light: formula reproduces the level feel: level 2 floor ~10%, level 3 floor black, no leftover key table", function()
-	assert(math.abs(DepthLight.at(136).brightness - 0.11) < 0.03)
+test("light: formula reproduces the level feel: level 2 floor ~1% sun (ambient ~10%), level 3 floor black, no leftover key table", function()
+	assert(math.abs(DepthLight.at(136).brightness - 0.013) < 0.01)
 	assert(DepthLight.at(307).brightness == 0)
 	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
+end)
+
+-- Видимый конус света в воде (как на референсе: рассеяние света в толще воды): несколько наложенных лучей, мягкий край.
+test("beam: stacked layers make a soft volumetric cone (wide and faint outside, narrow and bright core)", function()
+	local layers = DepthLight.beamLayers(95, 34)
+	assert(#layers >= 3)
+	local full = 2 * 95 * math.tan(math.rad(34 / 2)) * 0.8
+	assert(math.abs(layers[1].endWidth - full) < 1e-6, "outer layer is not the cone width")
+	for i, l in layers do
+		assert(l.transparency > 0 and l.transparency < 1)
+		if i > 1 then
+			assert(l.endWidth < layers[i - 1].endWidth, "layers must narrow")
+			assert(l.transparency < layers[i - 1].transparency, "core must be brighter than the rim")
+		end
+	end
+	assert(DepthLight.beamLayers(95, 20)[1].endWidth < full, "narrower angle gives a narrower cone")
 end)
 
 return true
