@@ -173,7 +173,7 @@ end)
 test("slots: required counts, no Shop on the base anymore", function()
 	assert(count("Showcase") == 8)
 	assert(count("ShowcaseButton") == 8)
-	assert(count("Aquarium") == 1)
+	assert(count("Aquarium") == 0, "aquariums are removed")
 	assert(count("Recycler") == 1)
 	assert(count("Shop") == 0)
 	slotsByName()
@@ -204,7 +204,7 @@ test("slots: buttons stand in front of their showcase, towards the centre", func
 	end
 end)
 
-test("slots: aquarium at the back centre, recycler front-left of the showcases", function()
+test("slots: recycler front-left of the showcases, base is narrow (<= 36) and every slot fits its width", function()
 	local map = slotsByName()
 	local minZ, maxZ = math.huge, -math.huge
 	for _, s in layout:baseSlots() do
@@ -212,8 +212,11 @@ test("slots: aquarium at the back centre, recycler front-left of the showcases",
 			minZ, maxZ = math.min(minZ, s.z), math.max(maxZ, s.z)
 		end
 	end
-	assert(map.Aquarium.x == 0 and map.Aquarium.z < minZ)
 	assert(map.Recycler.x < 0 and map.Recycler.z > maxZ)
+	assert(cfg.Base.Width <= 36, "base width " .. cfg.Base.Width)
+	for _, sl in layout:baseSlots() do
+		assert(math.abs(sl.x) + sl.sizeX / 2 <= cfg.Base.Width / 2, sl.name .. " sticks out of the base width")
+	end
 end)
 
 test("slotWorldPosition: base centre + local offset (no rotation)", function()
