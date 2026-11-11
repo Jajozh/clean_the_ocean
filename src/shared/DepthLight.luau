@@ -38,18 +38,30 @@ function DepthLight.tintBrightness(brightness: number): number
 	return (brightness - 1) * 0.1
 end
 
--- Взвесь в воде: мелкие частицы вокруг игрока. Сами не светятся (LightEmission 0), их освещает конус фонаря (LightInfluence 1),
--- поэтому луч виден как россыпь бликов в конусе, а вне конуса частицы чёрные.
+-- Взвесь в воде: крошечные Part-ы вокруг игрока. SpotLight освещает детали (частицы ParticleEmitter он не освещает),
+-- поэтому в конусе они блестят, а вне конуса чёрные: луч виден как россыпь бликов.
 function DepthLight.dustParams(range: number)
-	return {
-		boxSize = range * 1.8, -- объём взвеси вокруг камеры
-		lifetime = 10,
-		rate = 70,
-		size = 0.25,
-		speed = 0.6,
-		lightInfluence = 1,
-		lightEmission = 0,
-	}
+	return { count = 350, box = range * 1.6, size = 0.22 }
+end
+
+-- Детерминированные смещения мотыльков в коробке box x (0.6 box по y) x box вокруг игрока (xorshift).
+function DepthLight.moteOffsets(count: number, box: number)
+	local s, list = 2463534242, {}
+	local function r()
+		s = bit32.bxor(s, bit32.lshift(s, 13))
+		s = bit32.bxor(s, bit32.rshift(s, 17))
+		s = bit32.bxor(s, bit32.lshift(s, 5))
+		return s / 4294967296
+	end
+	for i = 1, count do
+		list[i] = { x = (r() - 0.5) * box, y = (r() - 0.5) * box * 0.6, z = (r() - 0.5) * box }
+	end
+	return list
+end
+
+-- Смещение по оси, обёрнутое в [-box/2, box/2): мотылёк, отставший от игрока, появляется с другой стороны.
+function DepthLight.wrap(offset: number, box: number): number
+	return (offset + box / 2) % box - box / 2
 end
 
 return DepthLight

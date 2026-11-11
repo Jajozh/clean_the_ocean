@@ -1,4 +1,4 @@
--- PROTOTYPE: обычный фонарик (SpotLight от головы по взгляду камеры) + взвесь в воде, которую подсвечивает конус.
+-- PROTOTYPE: обычный фонарик (SpotLight от головы по взгляду камеры) + взвесь в воде (крошечные Part-ы), которую подсвечивает конус.
 -- Освещение мира от фонаря не зависит: только SpotLight и этот конус. игрока по взгляду камеры (а не вперёд от головы: в плавании тело наклонено, а от камеры в 3-м лице светило бы назад).
 -- Клавиша из Config.DepthLight.Flashlight.Key. Состояние в атрибуте игрока FlashlightOn: его меняют клавиша и DebugFlashlight.client.
 local Players = game:GetService("Players")
@@ -29,47 +29,34 @@ light.Shadows = true
 light.Face = Enum.NormalId.Front -- перед детали = направление взгляда (-Z)
 light.Parent = lamp
 
--- Взвесь: мелкие частицы вокруг камеры под водой. Их подсвечивает конус фонаря, поэтому луч виден как блики в воде.
-local dust = Instance.new("Part") -- невидимый объём вокруг камеры, эмиттер излучает внутри него
-dust.Name = "FlashlightDust"
-dust.Transparency = 1
-dust.Anchored, dust.CanCollide, dust.CanQuery, dust.CanTouch, dust.CastShadow = true, false, false, false, false
-local motes = Instance.new("ParticleEmitter")
-motes.Name = "Motes"
-motes.Texture = "rbxasset://textures/particles/smoke_main.dds"
-motes.Color = ColorSequence.new(Color3.fromRGB(235, 245, 255))
-motes.Shape = Enum.ParticleEmitterShape.Box
-motes.ShapeInOut = Enum.ParticleEmitterShapeInOut.InAndOut
-motes.EmissionDirection = Enum.NormalId.Top
-motes.SpreadAngle = Vector2.new(180, 180)
-motes.Rotation = NumberRange.new(0, 360)
-motes.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.15, 0.2),
-	NumberSequenceKeypoint.new(0.85, 0.2),
-	NumberSequenceKeypoint.new(1, 1),
-})
-motes.Enabled = false
-motes.Parent = dust
+-- Взвесь: крошечные Part-ы вокруг камеры под водой. SpotLight освещает детали, поэтому в конусе они блестят, а вне конуса чёрные.
+local motesFolder = Instance.new("Folder")
+motesFolder.Name = "FlashlightMotes"
+local motes, motePos, box = {}, {}, 0
+local MOTE_COUNT = DepthLight.dustParams(cfg.Levels[1].Range).count
+for i = 1, MOTE_COUNT do
+	local m = Instance.new("Part")
+	m.Shape = Enum.PartType.Ball
+	m.Material = Enum.Material.SmoothPlastic
+	m.Color = Color3.fromRGB(235, 245, 255)
+	m.Anchored, m.CanCollide, m.CanQuery, m.CanTouch, m.CastShadow = true, false, false, false, false
+	m.Parent = motesFolder
+	motes[i] = m
+end
+local moteSeeded = false
 
 local function applyLevel()
 	local l = cfg.Levels[player:GetAttribute("FlashlightLevel") or 1] or cfg.Levels[1]
 	light.Range, light.Brightness, light.Angle = l.Range, l.Brightness, l.Angle
 	local d = DepthLight.dustParams(l.Range)
-	dust.Size = Vector3.new(d.boxSize, d.boxSize * 0.6, d.boxSize)
-	motes.Lifetime = NumberRange.new(d.lifetime)
-	motes.Rate = d.rate
-	motes.Size = NumberSequence.new(d.size)
-	motes.Speed = NumberRange.new(d.speed * 0.5, d.speed)
-	motes.LightInfluence = d.lightInfluence
-	motes.LightEmission = d.lightEmission
+	box = d.box
+	for _, m in motes do
+		m.Size = Vector3.new(d.size, d.size, d.size)
+	end
+	moteSeeded = false -- заново разложить мотыльков по новой коробке
 end
 local function applyOn()
 	light.Enabled = isOn()
-end
--- Взвесь есть только под водой.
-local function applyDust(underwater: boolean)
-	motes.Enabled = underwater
 end
 applyLevel()
 applyOn()
@@ -77,7 +64,7 @@ applyOn()
 RunService.RenderStepped:Connect(function()
 	local camera = workspace.CurrentCamera
 	if not camera then
-		lamp.Parent, dust.Parent = nil, nil
+		lamp.Parent, motesFolder.Parent = nil, nil
 		return
 	end
 	-- «из глаз»: у головы игрока (в 3-м лице камера сзади, свет от неё бил бы мимо), направление по взгляду камеры.
@@ -87,9 +74,26 @@ RunService.RenderStepped:Connect(function()
 	lamp.CFrame = CFrame.lookAt(origin, origin + look)
 	lamp.Parent = workspace
 	local underwater = SURFACE_Y - camera.CFrame.Position.Y > 0
-	dust.CFrame = CFrame.new(camera.CFrame.Position + look * (cfg.Levels[1].Range * 0.3))
-	dust.Parent = if underwater then workspace else nil
-	applyDust(underwater)
+	motesFolder.Parent = if underwater then workspace else nil
+	if underwater then
+		local cam = camera.CFrame.Position
+		if not moteSeeded then
+			for i, o in DepthLight.moteOffsets(MOTE_COUNT, box) do
+				motePos[i] = cam + Vector3.new(o.x, o.y, o.z)
+				motes[i].Position = motePos[i]
+			end
+			moteSeeded = true
+		end
+		-- мотыльки остаются в мире; те, что отстали за границу коробки, переносятся на другую сторону
+		for i = 1, MOTE_COUNT do
+			local d = motePos[i] - cam
+			local nx, ny, nz = DepthLight.wrap(d.X, box), DepthLight.wrap(d.Y, box * 0.6), DepthLight.wrap(d.Z, box)
+			if nx ~= d.X or ny ~= d.Y or nz ~= d.Z then
+				motePos[i] = cam + Vector3.new(nx, ny, nz)
+				motes[i].Position = motePos[i]
+			end
+		end
+	end
 end)
 
 UserInputService.InputBegan:Connect(function(input)

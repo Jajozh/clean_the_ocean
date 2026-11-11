@@ -155,19 +155,28 @@ test("light: formula reproduces the level feel: level 2 floor ~1% sun (ambient ~
 	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
 end)
 
--- Обычный фонарик: только SpotLight. Видимость луча в воде даёт взвесь: мелкие частицы, которые подсвечивает конус (LightInfluence = 1).
-test("dust: small lit particles around the player, bright only inside the flashlight cone", function()
+-- Обычный фонарик: только SpotLight. Видимость луча в воде даёт взвесь: мелкие Part-ы (сферы), которые освещает конус (SpotLight освещает детали, частицы он не освещает).
+test("dust: tiny motes fill a box around the player, wrap around when the player moves, deterministic", function()
 	local d = DepthLight.dustParams(95)
-	assert(d.lightInfluence == 1 and d.lightEmission == 0, "particles must be lit by the flashlight, not glow on their own")
-	assert(d.size >= 0.1 and d.size <= 0.5, "dust must be tiny")
-	assert(d.boxSize >= 95 * 1.5, "dust volume must cover the whole cone")
-	assert(d.lifetime >= 8 and d.lifetime <= 14 and d.rate >= 40)
-	assert(d.speed <= 2, "dust drifts slowly")
-	assert(DepthLight.dustParams(140).boxSize > d.boxSize, "longer flashlight needs a bigger dust volume")
+	assert(d.count >= 200 and d.count <= 600, "mote count")
+	assert(d.size >= 0.1 and d.size <= 0.5, "motes must be tiny")
+	assert(d.box >= 95 * 1.5, "dust volume must cover the cone")
+	assert(DepthLight.dustParams(140).box > d.box)
+	local offs = DepthLight.moteOffsets(d.count, d.box)
+	assert(#offs == d.count)
+	for _, o in offs do
+		assert(math.abs(o.x) <= d.box / 2 and math.abs(o.y) <= d.box * 0.3 + 1e-9 and math.abs(o.z) <= d.box / 2, "mote outside the box")
+	end
+	local again = DepthLight.moteOffsets(d.count, d.box)
+	assert(again[7].x == offs[7].x and again[50].z == offs[50].z, "not deterministic")
+	-- оборачивание: мотылёк, ушедший за границу коробки, появляется с другой стороны
+	assert(DepthLight.wrap(0, 100) == 0)
+	assert(DepthLight.wrap(60, 100) == -40)
+	assert(DepthLight.wrap(-60, 100) == 40)
+	assert(DepthLight.wrap(250, 100) == -50 or DepthLight.wrap(250, 100) == 50)
 	for _, gone in { "beamLayers", "beamLength", "shaftAngle", "particleBeam", "coneDiscs" } do
 		assert((DepthLight :: any)[gone] == nil, gone .. " must be gone")
 	end
-	assert((cfg.Flashlight :: any).BeamTexture == nil, "no beam texture any more")
 end)
 
 return true
