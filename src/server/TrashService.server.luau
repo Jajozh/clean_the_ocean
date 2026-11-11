@@ -25,67 +25,17 @@ local bagUpdate = remote("BagUpdate")
 
 local lists = {} -- [Player] = список мусора
 local states = {} -- [Player] = {bag, collected}
-local labels = {} -- [Player] = TextLabel над мешком
-
-local function refreshLabel(player: Player)
-	local label, st = labels[player], states[player]
-	if label and st then
-		label.Text = if st.bag >= lootCfg.BagSize then "Мешок полный" else st.bag .. "/" .. lootCfg.BagSize
-	end
-end
 
 local function sendBag(player: Player, collectedId: number?)
 	bagUpdate:FireClient(player, states[player].bag, lootCfg.BagSize, collectedId)
-	refreshLabel(player)
-end
-
-local function giveBag(player: Player, character: Model)
-	local tool = Instance.new("Tool")
-	tool.Name = "Мешок"
-	tool.RequiresHandle = true
-	tool.CanBeDropped = false
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(1.5, 2, 1)
-	handle.Color = Color3.fromRGB(120, 80, 45)
-	handle.Material = Enum.Material.Fabric
-	handle.CanCollide = false
-	handle.Parent = tool
-
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(110, 30)
-	gui.StudsOffset = Vector3.new(0, 2, 0)
-	gui.AlwaysOnTop = true
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.3
-	label.Parent = gui
-	gui.Adornee = handle
-	gui.Parent = handle
-	labels[player] = label
-	refreshLabel(player)
-
-	tool.Parent = player:WaitForChild("Backpack")
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid:EquipTool(tool)
-	end
 end
 
 local function onPlayer(player: Player)
 	lists[player] = Loot.generate(lootCfg, swim, Loot.seedFor(player.UserId, 1))
 	states[player] = { bag = 0, collected = {} }
-	player.CharacterAdded:Connect(function(character)
-		giveBag(player, character)
+	player.CharacterAdded:Connect(function()
 		sendBag(player, nil)
 	end)
-	if player.Character then
-		giveBag(player, player.Character)
-	end
 end
 
 Players.PlayerAdded:Connect(onPlayer)
@@ -93,7 +43,7 @@ for _, p in Players:GetPlayers() do
 	onPlayer(p)
 end
 Players.PlayerRemoving:Connect(function(p)
-	lists[p], states[p], labels[p] = nil, nil, nil
+	lists[p], states[p] = nil, nil
 end)
 
 collectRemote.OnServerEvent:Connect(function(player: Player, id)
