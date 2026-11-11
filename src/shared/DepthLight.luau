@@ -45,15 +45,15 @@ function DepthLight.fogEndFor(fogEnd: number, range: number, flashOn: boolean): 
 	return if flashOn then math.max(fogEnd, range * 1.15) else fogEnd
 end
 
--- Слои видимого конуса: наружный широкий и слабый, к ядру уже и ярче (transparency меньше = ярче).
-local LAYER_WIDTH = { 1, 0.7, 0.45, 0.22 }
-local LAYER_TRANSPARENCY = { 0.9, 0.8, 0.66, 0.45 }
+-- Видимый конус света: доля дальности фонаря, которую занимает конус, и диски вдоль оси (dist от лампы, radius).
+DepthLight.coneLength = 0.7
 
-function DepthLight.beamLayers(range: number, angleDeg: number)
-	local full = 2 * range * math.tan(math.rad(angleDeg / 2)) * 0.8
+function DepthLight.coneDiscs(range: number, angleDeg: number, n: number)
+	local length, k = range * DepthLight.coneLength, math.tan(math.rad(angleDeg / 2))
 	local list = {}
-	for i, w in LAYER_WIDTH do
-		list[i] = { endWidth = full * w, transparency = LAYER_TRANSPARENCY[i] }
+	for i = 1, n do
+		local dist = length * i / n
+		list[i] = { dist = dist, radius = dist * k }
 	end
 	return list
 end

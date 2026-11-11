@@ -153,20 +153,19 @@ test("light: formula reproduces the level feel: level 2 floor ~1% sun (ambient ~
 	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
 end)
 
--- Видимый конус света в воде (как на референсе: рассеяние света в толще воды): несколько наложенных лучей, мягкий край.
-test("beam: stacked layers make a soft volumetric cone (wide and faint outside, narrow and bright core)", function()
-	local layers = DepthLight.beamLayers(95, 34)
-	assert(#layers >= 3)
-	local full = 2 * 95 * math.tan(math.rad(34 / 2)) * 0.8
-	assert(math.abs(layers[1].endWidth - full) < 1e-6, "outer layer is not the cone width")
-	for i, l in layers do
-		assert(l.transparency > 0 and l.transparency < 1)
-		if i > 1 then
-			assert(l.endWidth < layers[i - 1].endWidth, "layers must narrow")
-			assert(l.transparency < layers[i - 1].transparency, "core must be brighter than the rim")
-		end
+-- Видимый объёмный конус (как на референсе): стопка тонких полупрозрачных дисков вдоль оси, радиус растёт линейно (настоящий конус, виден сбоку и сзади).
+test("cone: discs along the axis, radius grows linearly to length * tan(angle/2)", function()
+	local discs = DepthLight.coneDiscs(95, 34, 12)
+	assert(#discs == 12)
+	local length = 95 * DepthLight.coneLength
+	local endR = length * math.tan(math.rad(34 / 2))
+	assert(math.abs(discs[12].dist - length) < 1e-6 and math.abs(discs[12].radius - endR) < 1e-6)
+	for i = 2, 12 do
+		assert(discs[i].dist > discs[i - 1].dist and discs[i].radius > discs[i - 1].radius)
+		local k = discs[i].radius / discs[i].dist
+		assert(math.abs(k - math.tan(math.rad(34 / 2))) < 1e-6, "not a straight cone")
 	end
-	assert(DepthLight.beamLayers(95, 20)[1].endWidth < full, "narrower angle gives a narrower cone")
+	assert(DepthLight.coneDiscs(95, 20, 12)[12].radius < endR, "narrow angle -> narrow cone")
 end)
 
 return true
