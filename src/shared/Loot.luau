@@ -66,7 +66,7 @@ function Loot.pickup(cfg, list, state, id, charPos)
 	return true
 end
 
--- ponytail: линейный скан ~1900 штук; клиент зовёт раз в нажатие E, сетка не нужна.
+-- ponytail: линейный скан ~3300 штук; клиент зовёт раз в нажатие E, сетка не нужна.
 function Loot.nearest(cfg, list, collected, pos)
 	local best, bestD = nil, cfg.PickupRadius
 	for _, item in list do

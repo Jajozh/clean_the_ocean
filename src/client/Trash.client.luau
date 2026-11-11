@@ -81,7 +81,7 @@ local function refresh()
 	end
 	local r2, count = SHOW_RADIUS * SHOW_RADIUS, 0
 	local want = {}
-	-- ponytail: линейный проход ~1900 штук раз в 0.3 с; сетка, если понадобится больше деталей.
+	-- ponytail: линейный проход ~3300 штук раз в 0.3 с (~1 мкс/штуку, MAX_ACTIVE режет число деталей); сетка, если счёт вырастет до десятков тысяч.
 	for _, item in list do
 		local dx, dy, dz = item.x - pos.X, item.y - pos.Y, item.z - pos.Z
 		if dx * dx + dy * dy + dz * dz <= r2 and not hidden(item.id) and count < MAX_ACTIVE then

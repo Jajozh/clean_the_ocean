@@ -52,7 +52,7 @@ end
 test("loot: total = sum of zone Counts, ids 1..N, known types, zone 1 first", function()
 	local list = listFor(7)
 	assert(#list == total(), "count " .. #list)
-	assert(zoneOf(3).Count == 400 and zoneOf(1).Count == 1500)
+	assert(zoneOf(3).Count == 400 and zoneOf(1).Count == 1500 and zoneOf(2).Count == 700 and zoneOf(4).Count == 700)
 	local types = {}
 	for _, t in cfg.Types do
 		types[t.id] = true
@@ -60,7 +60,7 @@ test("loot: total = sum of zone Counts, ids 1..N, known types, zone 1 first", fu
 	for i, item in list do
 		assert(item.id == i, "id is not the index at " .. i)
 		assert(types[item.type], "unknown type " .. tostring(item.type))
-		assert(item.zone == (if i <= zoneOf(1).Count then 1 else 3), "bad zone at " .. i)
+		assert(item.zone == (if i <= 1500 then 1 elseif i <= 1900 then 3 elseif i <= 2600 then 2 else 4), "bad zone at " .. i)
 	end
 end)
 
@@ -90,6 +90,56 @@ test("loot: zone 3 is inside its own area and depth range", function()
 		end
 	end
 	assert(n == z.Count, "zone 3 count " .. n)
+end)
+
+-- Дно по всей глубине: зоны 2 и 4 добавлены в конец, поэтому id зон 1 и 3 не сдвинулись.
+local function checkZone(n: number, a, d0: number, d1: number)
+	local z, c = zoneOf(n), 0
+	assert(z.Area.minX == a[1] and z.Area.maxX == a[2] and z.Area.minZ == a[3] and z.Area.maxZ == a[4], "area of zone " .. n)
+	assert(z.Depth.min == d0 and z.Depth.max == d1, "depth of zone " .. n)
+	for _, item in listFor(7) do
+		if item.zone == n then
+			c += 1
+			assert(item.x >= a[1] and item.x <= a[2] and item.z >= a[3] and item.z <= a[4], "xz outside zone " .. n)
+			local depth = cfg.SurfaceY - item.y
+			assert(depth >= d0 and depth <= d1, "bad depth " .. depth)
+		end
+	end
+	assert(c == 700, "zone " .. n .. " count " .. c)
+end
+
+test("loot: zone 2 (shelf 2 and water above)", function()
+	checkZone(2, { -120, 120, 110, 320 }, 40, 134)
+end)
+
+test("loot: zone 4 (water column above shelf 3)", function()
+	checkZone(4, { -120, 120, 330, 610 }, 140, 296)
+end)
+
+test("loot: zones are appended in order 1,3,2,4", function()
+	local order = {}
+	for _, z in cfg.Zones do
+		table.insert(order, z.id)
+	end
+	assert(table.concat(order, ",") == "1,3,2,4", table.concat(order, ","))
+end)
+
+-- Golden: значения seed(7,1) до добавления зон 2 и 4; зоны 1 и 3 не должны измениться.
+test("loot: zones 1 and 3 keep their golden items", function()
+	local golden = {
+		{ 1, 1, -23.273357385769486, -23.098741114139557, 100.40937958657742, "shoe" },
+		{ 2, 1, -37.050214498303831, -56.672643855214119, 235.07235367875546, "tire" },
+		{ 1500, 1, 75.920698982663453, -23.104216322302818, 138.43238571286201, "tire" },
+		{ 1501, 3, -39.567024651914835, -304.89646097272635, 482.2783677559346, "bag" },
+		{ 1502, 3, 70.849282164126635, -303.14408540353179, 574.94193577207625, "tire" },
+		{ 1900, 3, -15.529517512768507, -304.48918854445219, 448.59949376434088, "can" },
+	}
+	local list = listFor(7)
+	for _, g in golden do
+		local it = list[g[1]]
+		assert(it.zone == g[2] and it.type == g[6], "zone/type at " .. g[1])
+		assert(math.abs(it.x - g[3]) < 1e-9 and math.abs(it.y - g[4]) < 1e-9 and math.abs(it.z - g[5]) < 1e-9, "pos at " .. g[1])
+	end
 end)
 
 test("loot: items are spread over the zone, not clumped", function()
