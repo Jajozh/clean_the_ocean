@@ -1,4 +1,4 @@
--- Затемнение воды с глубиной: раз в 0.2 с, плавный lerp, свойства меняем только при заметном сдвиге.
+-- Затемнение воды с глубиной: раз в 0.2 с, плавный подход к цели (с прилипанием к цели, чтобы тьма на глубине была полной).
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -6,7 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DepthLight = require(Shared.DepthLight)
 local SURFACE_Y = require(Shared.Config.Loot).SurfaceY
 
-local STEP, LERP, EPS = 0.2, 0.15, 0.005
+local STEP, LERP, SNAP = 0.2, 0.15, 0.002
 
 local atmosphere = Lighting:FindFirstChild("DepthAtmosphere") or Instance.new("Atmosphere")
 atmosphere.Name = "DepthAtmosphere"
@@ -59,22 +59,20 @@ local function targetFor(depth: number)
 	}
 end
 
-local function lerpColor(a: Color3, b: Color3)
-	return a:Lerp(b, LERP)
-end
-
-local function colorFar(a: Color3, b: Color3)
-	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) > EPS
-end
-
-local function apply(inst: Instance, prop: string, new: any, old: any)
-	local far
-	if typeof(new) == "Color3" then
-		far = colorFar(new, old)
-	else
-		far = math.abs(new - old) > EPS * math.max(1, math.abs(old))
+local function stepValue(cur: any, target: any)
+	if typeof(cur) == "Color3" then
+		return Color3.new(
+			DepthLight.approach(cur.R, target.R, LERP, SNAP),
+			DepthLight.approach(cur.G, target.G, LERP, SNAP),
+			DepthLight.approach(cur.B, target.B, LERP, SNAP)
+		)
 	end
-	if far then
+	return DepthLight.approach(cur, target, LERP, SNAP)
+end
+
+-- Пишем свойство, как только значение изменилось (иначе остаток зависает и глубина остаётся видимой).
+local function apply(inst: Instance, prop: string, new: any, old: any)
+	if new ~= old then
 		(inst :: any)[prop] = new
 	end
 end
@@ -86,7 +84,7 @@ while true do
 		local t = targetFor(SURFACE_Y - camera.CFrame.Position.Y)
 		local n = {}
 		for k, v in cur do
-			n[k] = if typeof(v) == "Color3" then lerpColor(v, t[k]) else v + (t[k] - v) * LERP
+			n[k] = stepValue(v, t[k])
 		end
 		apply(Lighting, "Brightness", n.brightness, cur.brightness)
 		apply(Lighting, "Ambient", n.ambient, cur.ambient)

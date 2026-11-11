@@ -179,4 +179,19 @@ test("dust: tiny motes fill a box around the player, wrap around when the player
 	end
 end)
 
+-- Плавный подход к цели должен ДОХОДИТЬ до цели (иначе освещение зависает на остатке и глубина остаётся видимой).
+test("approach: reaches the target exactly in finite steps, never overshoots, snaps when close", function()
+	local v, steps = 1.0, 0
+	while v ~= 0 and steps < 500 do
+		local nv = DepthLight.approach(v, 0, 0.15, 0.002)
+		assert(nv >= 0 and nv <= v, "overshoot or growth")
+		v, steps = nv, steps + 1
+	end
+	assert(v == 0 and steps < 100, "never reached 0 (steps " .. steps .. ")")
+	assert(DepthLight.approach(0.0015, 0, 0.15, 0.002) == 0, "must snap when closer than snap")
+	assert(DepthLight.approach(5, 5, 0.15, 0.002) == 5)
+	local up = DepthLight.approach(0, 1, 0.5, 0.002)
+	assert(up > 0 and up < 1)
+end)
+
 return true

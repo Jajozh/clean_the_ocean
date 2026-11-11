@@ -64,4 +64,12 @@ function DepthLight.wrap(offset: number, box: number): number
 	return (offset + box / 2) % box - box / 2
 end
 
+-- Шаг плавного подхода cur -> target (доля rate за шаг); ближе snap прыгает точно в цель, иначе остаток никогда не обнулится.
+function DepthLight.approach(cur: number, target: number, rate: number, snap: number): number
+	if math.abs(target - cur) <= snap then
+		return target
+	end
+	return cur + (target - cur) * rate
+end
+
 return DepthLight
