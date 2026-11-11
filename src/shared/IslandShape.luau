@@ -48,35 +48,6 @@ function IslandShape.new(cfg, layout, map)
 	self._land, self._chars, self._list, self._swim = land, chars, list, swim
 	self._bounds = { minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ }
 
-	-- Расстояние до воды в клетках (8 соседей), только до Beach.Length: от всех клеток воды волной.
-	local reach = math.ceil(cfg.Beach.Length / C) + 1
-	local dist, front = {}, {}
-	for _, c in list do
-		for dx = -1, 1 do
-			for dz = -1, 1 do
-				if not land[key(c[1] + dx, c[2] + dz)] and not dist[key(c[1], c[2])] then
-					dist[key(c[1], c[2])] = 1
-					table.insert(front, c)
-				end
-			end
-		end
-	end
-	for d = 2, reach do
-		local nextFront = {}
-		for _, c in front do
-			for dx = -1, 1 do
-				for dz = -1, 1 do
-					local nx, nz = c[1] + dx, c[2] + dz
-					if land[key(nx, nz)] and not dist[key(nx, nz)] then
-						dist[key(nx, nz)] = d
-						table.insert(nextFront, { nx, nz })
-					end
-				end
-			end
-		end
-		front = nextFront
-	end
-	self._dist = dist
 	return self
 end
 
@@ -125,14 +96,9 @@ function IslandShape:runs()
 	return runs
 end
 
--- Верх суши: 2 вдали от воды, у кромки (клетка рядом с водой) 2 - Drop, между ними линейно по расстоянию до воды.
-function IslandShape:groundY(cx: number, cz: number)
-	local beach = self.cfg.Beach
-	local d = self._dist[key(cx, cz)]
-	if not d then
-		return GROUND_Y
-	end
-	return GROUND_Y - beach.Drop * math.clamp(1 - (d - 1) * self.C / beach.Length, 0, 1)
+-- Верх суши: плоско GROUND_Y до самой воды (кромка вертикальная, без пляжного ската).
+function IslandShape:groundY(_cx: number, _cz: number)
+	return GROUND_Y
 end
 
 -- Вода, где можно плавать: не суша, |x| <= Swim.HalfWidth и z не севернее NorthZ - 40 клеток (бухты между кромкой и Swim).

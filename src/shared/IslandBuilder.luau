@@ -52,6 +52,7 @@ local STRIPE_RED = Color3.fromRGB(210, 50, 50)
 local STRIPE_GREEN = Color3.fromRGB(60, 180, 80)
 
 local GRASS_COLOR = styleColor("grass", 140, 200, 40)
+local DIRT_COLOR = styleColor("dirt", 120, 80, 50)
 local WATER_COLOR = styleColor("water", 30, 190, 225)
 local PATCH_COLOR = styleColor("sandDark", 205, 150, 95)
 
@@ -324,13 +325,15 @@ local function buildLand(island: Folder)
 	for _, r in runs do
 		local top = r.y or GROUND_Y -- старые runs без y: плоская суша
 		local grass = r.kind == "grass" -- нет kind: песок
-		local part = makePart(
-			if grass then "Grass" else "Sand",
-			Vector3.new((r.cx1 - r.cx0 + 1) * cell, if bottom then top - bottom else top + thick, cell),
-			CFrame.new((r.cx0 + r.cx1 + 1) / 2 * cell, if bottom then (top + bottom) / 2 else (top - thick) / 2, (r.cz + 0.5) * cell),
-			if grass then GRASS_COLOR else SAND_COLOR,
-			land
-		)
+		local w, z = (r.cx1 - r.cx0 + 1) * cell, (r.cz + 0.5) * cell
+		local x = (r.cx0 + r.cx1 + 1) / 2 * cell
+		-- Тело: коричневый борт от дна до верха минус крышка.
+		local h = if bottom then top - 1 - bottom else thick
+		local body = makePart("Dirt", Vector3.new(w, h, cell), CFrame.new(x, top - 1 - h / 2, z), DIRT_COLOR, land)
+		body.Material = Enum.Material.Plastic
+		skin(body, "dirt")
+		-- Крышка 1 стад: песок/трава.
+		local part = makePart(if grass then "Grass" else "Sand", Vector3.new(w, 1, cell), CFrame.new(x, top - 0.5, z), if grass then GRASS_COLOR else SAND_COLOR, land)
 		part.Material = if grass then Enum.Material.Grass else Enum.Material.Sand
 		skin(part, if grass then "grass" else "sand")
 		part.TopSurface = Enum.SurfaceType.Studs
