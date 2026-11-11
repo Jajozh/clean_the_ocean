@@ -71,3 +71,4 @@ test("debris: visible is capped, sorted and within radius", function()
 		last = dist
 	end
 end)
+return true
