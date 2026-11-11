@@ -27,6 +27,8 @@ local surface = {
 	tintColor = tint.TintColor,
 	tintBrightness = tint.Brightness,
 	waterColor = workspace.Terrain.WaterColor,
+	envDiffuse = Lighting.EnvironmentDiffuseScale,
+	envSpecular = Lighting.EnvironmentSpecularScale,
 }
 
 local function c3(c)
@@ -52,6 +54,8 @@ local function targetFor(depth: number)
 		tintColor = c3(v.tint),
 		tintBrightness = (v.brightness - 1) * 0.1,
 		waterColor = c3(v.waterColor),
+		envDiffuse = surface.envDiffuse * v.envScale,
+		envSpecular = surface.envSpecular * v.envScale,
 	}
 end
 
@@ -94,6 +98,8 @@ while true do
 		apply(tint, "TintColor", n.tintColor, cur.tintColor)
 		apply(tint, "Brightness", n.tintBrightness, cur.tintBrightness)
 		apply(workspace.Terrain, "WaterColor", n.waterColor, cur.waterColor)
+		apply(Lighting, "EnvironmentDiffuseScale", n.envDiffuse, cur.envDiffuse)
+		apply(Lighting, "EnvironmentSpecularScale", n.envSpecular, cur.envSpecular)
 		cur = n
 	end
 end

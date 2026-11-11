@@ -98,4 +98,14 @@ test("depthlight: flashlight is a narrower, bright cone", function()
 	assert(cfg.Flashlight.Angle <= 70 and cfg.Flashlight.Angle >= 30)
 end)
 
+test("depthlight: sky light (EnvironmentDiffuse/Specular scale) is full at the surface and exactly 0 on level 3", function()
+	assert(DepthLight.at(0).envScale == 1)
+	assert(DepthLight.at(136).envScale <= 0.3 and DepthLight.at(136).envScale > 0)
+	for _, d in { 295, 300, 400 } do
+		assert(DepthLight.at(d).envScale == 0, "envScale at " .. d)
+		local w = DepthLight.at(d).waterColor
+		assert(w[1] == 0 and w[2] == 0 and w[3] <= 0.01, "water at " .. d)
+	end
+end)
+
 return true
