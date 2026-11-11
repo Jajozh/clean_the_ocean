@@ -72,7 +72,7 @@ test("bases: one straight row, x from Row.X, ascending", function()
 			assert(p.x > layout:basePosition(i - 1).x, "bases are not ordered left to right")
 		end
 	end
-	assert(cfg.Row.X[1] == -104 and cfg.Row.X[2] == -50 and cfg.Row.X[3] == 50 and cfg.Row.X[4] == 104)
+	assert(cfg.Row.X[1] == -90 and cfg.Row.X[2] == -42 and cfg.Row.X[3] == 42 and cfg.Row.X[4] == 90)
 end)
 
 test("bases: index out of range is rejected", function()
@@ -135,9 +135,9 @@ test("swim: south of every base and spawn", function()
 	end
 end)
 
-test("row: length ~250 studs", function()
+test("row: length ~216 studs", function()
 	local len = layout:basePosition(cfg.MaxPlayers).x - layout:basePosition(1).x + cfg.Base.Width
-	assert(len >= 230 and len <= 290, "row length " .. len)
+	assert(len >= 200 and len <= 290, "row length " .. len)
 end)
 
 test("swim: no base corner, spawn or hub building is in the water", function()

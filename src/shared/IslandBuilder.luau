@@ -69,14 +69,12 @@ end
 local SLOT_COLORS = {
 	Showcase = Color3.fromRGB(150, 210, 255),
 	ShowcaseButton = Color3.fromRGB(40, 90, 220),
-	Aquarium = Color3.fromRGB(150, 80, 200),
 	Recycler = Color3.fromRGB(210, 50, 50),
 }
 
 local SLOT_LABELS = {
 	Showcase = "Витрина",
 	ShowcaseButton = "Кнопка",
-	Aquarium = "Аквариум",
 	Recycler = "Переработка мусора",
 }
 

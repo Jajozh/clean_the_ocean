@@ -7,11 +7,10 @@ local slots = {}
 for k = 1, 8 do
 	local side = if k <= 4 then -1 else 1
 	local z = showcaseRows[(k - 1) % 4 + 1]
-	table.insert(slots, { name = "Showcase" .. k, slotType = "Showcase", x = 18 * side, z = z, sizeX = 5, sizeZ = 5 })
-	table.insert(slots, { name = "Button" .. k, slotType = "ShowcaseButton", x = 11 * side, z = z, sizeX = 3, sizeZ = 3 })
+	table.insert(slots, { name = "Showcase" .. k, slotType = "Showcase", x = 14 * side, z = z, sizeX = 5, sizeZ = 5 })
+	table.insert(slots, { name = "Button" .. k, slotType = "ShowcaseButton", x = 8 * side, z = z, sizeX = 3, sizeZ = 3 })
 end
-table.insert(slots, { name = "Aquarium", slotType = "Aquarium", x = 0, z = -16, sizeX = 11, sizeZ = 6 })
-table.insert(slots, { name = "Recycler", slotType = "Recycler", x = -14, z = 16, sizeX = 10, sizeZ = 6 })
+table.insert(slots, { name = "Recycler", slotType = "Recycler", x = -13, z = 16, sizeX = 10, sizeZ = 6 })
 
 return {
 	MaxPlayers = 4,
@@ -24,16 +23,16 @@ return {
 		{ id = "Upgrades", x = 12, z = 0, sizeX = 16, sizeZ = 12 },
 	},
 	-- Базы строго в ряд (одна линия z, без поворота, лицом к югу +Z).
-	Row = { Z = -20, X = { -104, -50, 50, 104 } },
-	Base = { Width = 48, Depth = 40 },
+	Row = { Z = -20, X = { -90, -42, 42, 90 } },
+	Base = { Width = 36, Depth = 40 },
 	SpawnOffset = 6, -- спавн по центру базы на столько студов перед её передним краем
 	MaxWalkToWater = 64, -- от спавна по направлению «перед» до плавательной зоны не дальше
 	-- Остров по карте IslandMap. CenterZ задаёт центр океана, Thickness толщина до дна.
 	Island = { CenterZ = -68, Thickness = 228 },
 	-- Песок под базы и хаб: гарантированный прямоугольник sandRect карты (z до самой северной точки кромки); совпадает с IslandMap.sandRect (проверяет тест).
-	Sand = { MinZ = -52, MinX = -152, MaxX = 152 },
+	Sand = { MinZ = -52, MinX = -136, MaxX = 136 },
 	-- Вода южнее острова; NorthZ = IslandMap.swimNorthZ (южный край самой южной суши при |x| <= HalfWidth). Границы кратны Cell.
-	Swim = { HalfWidth = 152, NorthZ = 68, Length = 264 },
+	Swim = { HalfWidth = 136, NorthZ = 68, Length = 264 },
 	-- Пляж морского дна (Seabed): скат дна от кромки суши, Drop вниз на Length студов. Суша сама плоская.
 	Beach = { Length = 32, Drop = 8 },
 	-- Декор: WallZ = северная кромка песка, невидимая стена игрока.
