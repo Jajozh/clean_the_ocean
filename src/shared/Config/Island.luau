@@ -27,13 +27,13 @@ return {
 	Row = { Z = -20, X = { -104, -50, 50, 104 } },
 	Base = { Width = 48, Depth = 40 },
 	SpawnOffset = 6, -- спавн по центру базы на столько студов перед её передним краем
-	MaxWalkToWater = 30, -- от спавна по направлению «перед» до плавательной зоны не дальше
+	MaxWalkToWater = 64, -- от спавна по направлению «перед» до плавательной зоны не дальше
 	-- Остров по карте IslandMap. CenterZ задаёт центр океана, Thickness толщина до дна.
-	Island = { CenterZ = -100, Thickness = 228 },
+	Island = { CenterZ = -68, Thickness = 228 },
 	-- Песок под базы и хаб: гарантированный прямоугольник sandRect карты (z до самой северной точки кромки); совпадает с IslandMap.sandRect (проверяет тест).
 	Sand = { MinZ = -52, MinX = -152, MaxX = 152 },
 	-- Вода южнее острова; NorthZ = IslandMap.swimNorthZ (южный край самой южной суши при |x| <= HalfWidth). Границы кратны Cell.
-	Swim = { HalfWidth = 152, NorthZ = 36, Length = 264 },
+	Swim = { HalfWidth = 152, NorthZ = 68, Length = 264 },
 	-- Пляж морского дна (Seabed): скат дна от кромки суши, Drop вниз на Length студов. Суша сама плоская.
 	Beach = { Length = 32, Drop = 8 },
 	-- Декор: WallZ = северная кромка песка, невидимая стена игрока.

@@ -87,6 +87,9 @@ def flat(a, px, cls, W, Ht, spp, cp):
                 grid[j][i] = "~"
     # southernmost land row inside the swim width: Swim.NorthZ = its south edge, so no land enters the swim rect
     jmax = max(j for j in range(gh) for i in range(gw) if grid[j][i] != "~" and abs(xs(i) + CELL / 2) <= SWIM_HW)
+    pad = max(0, -(-(SHORE_Z - WALL_Z) // CELL) - (jmax + 1))  # picture too shallow: repeat its top row north so the wall row exists
+    grid[0:0] = [grid[0][:] for _ in range(pad)]
+    main_sand, gh, jmax = {(i, j + pad) for i, j in main_sand}, gh + pad, jmax + pad
     originZ = SHORE_Z - CELL * (jmax + 1)
     zs = lambda j: originZ + j * CELL
     for j in range(gh):
