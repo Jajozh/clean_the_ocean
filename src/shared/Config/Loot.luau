@@ -1,4 +1,4 @@
--- Данные мусора. Чистые данные без Roblox API: цвет как {r,g,b} 0..255.
+-- Данные мусора. Чистые данные без Roblox API: цвет как {r,g,b} 0..255, material = имя Enum.Material (блестящий: фонарь даёт блики).
 -- Мусор личный и конечный: Count штук на зону, собранное не возвращается (решения опроса 2026-11-10).
 return {
 	PickupRadius = 8, -- студы, радиус сбора на клиенте
@@ -18,10 +18,10 @@ return {
 		},
 	},
 	Types = {
-		{ id = "bottle", color = { 120, 190, 150 } },
-		{ id = "can", color = { 190, 190, 200 } },
-		{ id = "bag", color = { 230, 230, 235 } },
-		{ id = "shoe", color = { 140, 100, 70 } },
-		{ id = "tire", color = { 60, 60, 65 } },
+		{ id = "bottle", color = { 120, 190, 150 }, material = "Glass" },
+		{ id = "can", color = { 190, 190, 200 }, material = "Metal" },
+		{ id = "bag", color = { 230, 230, 235 }, material = "Foil" },
+		{ id = "shoe", color = { 140, 100, 70 }, material = "Fabric" },
+		{ id = "tire", color = { 60, 60, 65 }, material = "SmoothPlastic" },
 	},
 }

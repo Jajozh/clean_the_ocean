@@ -18,9 +18,10 @@ local player = Players.LocalPlayer
 local list = Loot.generate(cfg, Layout.new(islandCfg):swim(), Loot.seedFor(player.UserId, 1))
 local collected = {} -- подтверждено сервером
 local pending = {} -- предсказано, ждём ответ
-local colors = {}
+local colors, materials = {}, {}
 for _, t in cfg.Types do
 	colors[t.id] = Color3.fromRGB(t.color[1], t.color[2], t.color[3])
+	materials[t.id] = Enum.Material[t.material]
 end
 
 local folder = Instance.new("Folder")
@@ -97,6 +98,7 @@ local function refresh()
 		if not active[id] then
 			local part = acquire()
 			part.Color = colors[item.type]
+			part.Material = materials[item.type]
 			part.Position = Vector3.new(item.x, item.y, item.z)
 			active[id] = part
 		end

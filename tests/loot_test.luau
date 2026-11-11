@@ -153,4 +153,17 @@ test("nearest: picks the closest, skips collected, respects the radius", functio
 	assert(Loot.nearest(cfg, list, {}, { x = swim.minX - 500, y = 0, z = swim.minZ - 500 }) == nil)
 end)
 
+test("loot: every type has a material, at least 3 types are shiny so the flashlight glints off the trash", function()
+	local shiny = { Glass = true, Metal = true, Foil = true, Marble = true, Ice = true }
+	local known = { Glass = true, Metal = true, Foil = true, SmoothPlastic = true, Plastic = true, Fabric = true, Rubber = true }
+	local n = 0
+	for _, tp in cfg.Types do
+		assert(type(tp.material) == "string" and known[tp.material], "bad material for " .. tp.id)
+		if shiny[tp.material] then
+			n += 1
+		end
+	end
+	assert(n >= 3, "shiny types: " .. n)
+end)
+
 return true
