@@ -9,13 +9,13 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local b = Instance.new("TextButton")
 b.Size = UDim2.fromOffset(196, 44)
-b.Position = UDim2.new(1, -200, 1, -200)
+b.Position = UDim2.new(0, 10, 0.5, -100)
 b.TextColor3 = Color3.new(1, 1, 1)
 b.TextScaled = true
 b.Parent = gui
 
 local u = b:Clone()
-u.Position = UDim2.new(1, -200, 1, -150)
+u.Position = UDim2.new(0, 10, 0.5, -50)
 u.Parent = gui
 
 local function refresh()
