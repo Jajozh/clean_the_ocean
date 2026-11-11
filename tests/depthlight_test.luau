@@ -26,9 +26,28 @@ test("depthlight: brightness and fog never grow with depth", function()
 	end)
 end)
 
-test("depthlight: nearly black at 307, black at 400", function()
-	assert(DepthLight.at(307).brightness <= 0.05)
-	assert(DepthLight.at(400).brightness <= 0.01)
+test("depthlight: level 3 (depth >= 300) is pitch black without a flashlight", function()
+	for _, d in { 300, 307, 350, 400 } do
+		local v = DepthLight.at(d)
+		assert(v.brightness == 0, "brightness at " .. d)
+		assert(v.ambient[1] == 0 and v.ambient[2] == 0 and v.ambient[3] == 0, "ambient at " .. d)
+	end
+end)
+
+test("depthlight: level 2 (around 136) is dark but still visible", function()
+	for _, d in { 120, 136, 200 } do
+		local v = DepthLight.at(d)
+		assert(v.brightness >= 0.12 and v.brightness <= 0.3, ("brightness %.2f at %d"):format(v.brightness, d))
+		assert(v.ambient[3] >= 0.08, "ambient too dark at " .. d)
+	end
+end)
+
+test("depthlight: level 1 is bright", function()
+	assert(DepthLight.at(5).brightness >= 0.9)
+end)
+
+test("depthlight: flashlight reaches far enough and is bright (comfortable at level 2)", function()
+	assert(cfg.Flashlight.Range >= 80 and cfg.Flashlight.Brightness >= 3)
 end)
 
 test("depthlight: no jumps (<= 0.1 brightness per 5 studs)", function()
