@@ -301,6 +301,7 @@ local function buildSpawns(island: Folder)
 		spawn.Size = Vector3.new(6, 1, 6)
 		spawn.CFrame = CFrame.new(sp.x, sp.y + groundAt(sp.x, sp.z) + 0.5, sp.z) * CFrame.Angles(0, Layout:baseYaw(i), 0)
 		spawn.Neutral = true
+		spawn.Duration = 0 -- без защитного пузыря (ForceField) после спавна
 		spawn.Anchored = true
 		spawn.TopSurface = Enum.SurfaceType.Smooth
 		spawn.Material = Enum.Material.Plastic
