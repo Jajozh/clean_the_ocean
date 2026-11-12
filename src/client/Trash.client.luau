@@ -1,4 +1,4 @@
--- Клиент личного мусора: локальные детали только рядом с игроком, сбор по E.
+-- Клиент личного мусора: локальные детали (все сразу), сбор по E.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContextActionService = game:GetService("ContextActionService")
@@ -12,7 +12,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local collectRemote = remotes:WaitForChild("Collect")
 local bagUpdate = remotes:WaitForChild("BagUpdate")
 
-local SHOW_RADIUS, MAX_ACTIVE, REFRESH = 80, 150, 0.3
+local REFRESH = 0.3
 local player = Players.LocalPlayer
 
 local list = Loot.generate(cfg, Layout.new(islandCfg):swim(), Loot.seedFor(player.UserId, 1))
@@ -28,26 +28,17 @@ local folder = Instance.new("Folder")
 folder.Name = "LocalTrash"
 folder.Parent = workspace
 
-local pool, active = {}, {} -- active[id] = Part
-local function acquire(): Part
-	local part = table.remove(pool)
-	if not part then
-		part = Instance.new("Part")
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Size = Vector3.one * 1.5
-		part.Material = Enum.Material.SmoothPlastic
-	end
+-- Весь мусор создаётся сразу (статичные детали без коллизий/запросов); сбор только прячет деталь.
+local active = {} -- active[id] = Part
+for _, item in list do
+	local part = Instance.new("Part")
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	part.Size = Vector3.one * 1.5
+	part.Color = colors[item.type]
+	part.Material = materials[item.type]
+	part.Position = Vector3.new(item.x, item.y, item.z)
 	part.Parent = folder
-	return part
-end
-local function release(id: number)
-	local part = active[id]
-	active[id] = nil
-	part.Parent = nil
-	table.insert(pool, part)
+	active[item.id] = part
 end
 
 -- Подсказка «E» на ближайшем.
@@ -74,33 +65,16 @@ local function rootPos(): Vector3?
 	return root and root.Position
 end
 
+-- Прячет собранное/предсказанное, возвращает отказанное.
 local function refresh()
 	local pos = rootPos()
 	if not pos then
 		return
 	end
-	local r2, count = SHOW_RADIUS * SHOW_RADIUS, 0
-	local want = {}
-	-- ponytail: линейный проход ~3300 штук раз в 0.3 с (~1 мкс/штуку, MAX_ACTIVE режет число деталей); сетка, если счёт вырастет до десятков тысяч.
-	for _, item in list do
-		local dx, dy, dz = item.x - pos.X, item.y - pos.Y, item.z - pos.Z
-		if dx * dx + dy * dy + dz * dz <= r2 and not hidden(item.id) and count < MAX_ACTIVE then
-			want[item.id] = item
-			count += 1
-		end
-	end
-	for id in active do
-		if not want[id] then
-			release(id)
-		end
-	end
-	for id, item in want do
-		if not active[id] then
-			local part = acquire()
-			part.Color = colors[item.type]
-			part.Material = materials[item.type]
-			part.Position = Vector3.new(item.x, item.y, item.z)
-			active[id] = part
+	for id, part in active do
+		local parent = if hidden(id) then nil else folder
+		if part.Parent ~= parent then
+			part.Parent = parent
 		end
 	end
 	local near = Loot.nearest(cfg, list, setmetatable({}, { __index = function(_, id) return hidden(id) end }), { x = pos.X, y = pos.Y, z = pos.Z })
@@ -144,9 +118,6 @@ local function collect(_, state)
 	local near = Loot.nearest(cfg, list, setmetatable({}, { __index = function(_, id) return hidden(id) end }), { x = pos.X, y = pos.Y, z = pos.Z })
 	if near then
 		pending[near.id] = true
-		if active[near.id] then
-			release(near.id)
-		end
 		collectRemote:FireServer(near.id)
 		refresh()
 	end
