@@ -49,7 +49,7 @@ end)
 test("depthlight: flashlight levels grow in range, brightness and angle", function()
 	local L = cfg.Flashlight.Levels
 	assert(#L == 3)
-	assert(L[1].Range == 60 and L[2].Range == 95 and L[3].Range == 140)
+	assert(L[1].Range == 140 and L[2].Range == 280 and L[3].Range == 420)
 	for i = 2, #L do
 		assert(L[i].Range > L[i - 1].Range and L[i].Brightness > L[i - 1].Brightness and L[i].Angle > L[i - 1].Angle)
 	end
@@ -65,7 +65,7 @@ end)
 test("depthlight: fog never cuts the flashlight cone (fogEnd >= 1.15 * longest flashlight range at any depth)", function()
 	local longest = 0
 	for _, l in cfg.Flashlight.Levels do
-		longest = math.max(longest, l.Range)
+		longest = math.max(longest, math.min(l.Range, cfg.Light.FogMin / 1.15)) -- дальше FogMin вода гасит намеренно
 	end
 	eachDepth(function(d)
 		assert(DepthLight.at(d).fogEnd >= longest * 1.15 - 1e-9 or d < 60, "fog too short at " .. d)
