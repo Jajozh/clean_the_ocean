@@ -18,10 +18,10 @@ local function terrainFill(terrain: Terrain)
 	return #boxes
 end
 
--- Пляж и первый уровень без воды: карта высот Cave.beachTop записывается в воксели (4 студа) с дробной заполненностью,
+-- Пляж и первый уровень (water ~= false: вода над песком до WaterTop): карта высот Cave.beachTop записывается в воксели (4 студа) с дробной заполненностью,
 -- поэтому склон гладкий (без ступенек), а под поверхностью сплошной песок до основания.
 local CELL = 4
-local function level1(terrain: Terrain)
+local function level1(terrain: Terrain, water: boolean?)
 	local L = cfg.Level1
 	local x0, y0, z0 = -cfg.X - 2, cfg.Top[2] - L.Thickness - 2, cfg.ZNorth - L.Dry -- кратно 4
 	local nx, ny, nz = (2 * cfg.X + 4) // CELL, (4 - y0) // CELL, (L.ZEnd - z0) // CELL
@@ -36,9 +36,12 @@ local function level1(terrain: Terrain)
 		local top = Cave.beachTop(cfg, z0 + (zi - 0.5) * CELL)
 		for yi = 1, ny do
 			local occ = Cave.occupancy(top, y0 + (yi - 1) * CELL, CELL)
+			local cellY = y0 + (yi - 1) * CELL
+			local wet = if water ~= false and occ == 0 then math.clamp((cfg.WaterTop - cellY) / CELL, 0, 1) else 0 -- вода над песком до WaterTop
+			local material = if occ > 0 then Enum.Material.Sand elseif wet > 0 then Enum.Material.Water else Enum.Material.Air
 			for xi = 1, nx do
-				materials[xi][yi][zi] = if occ > 0 then Enum.Material.Sand else Enum.Material.Air
-				occupancy[xi][yi][zi] = occ
+				materials[xi][yi][zi] = material
+				occupancy[xi][yi][zi] = if occ > 0 then occ else wet
 			end
 		end
 	end
