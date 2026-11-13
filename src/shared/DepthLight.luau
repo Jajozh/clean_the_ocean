@@ -32,6 +32,14 @@ function DepthLight.at(depth: number)
 	}
 end
 
+-- Глубина для расчёта света: ниже плиты (top) в солнечном столбе (доля f) вода поглощает слабее (в 1/slow раз при f = 1).
+function DepthLight.shaftDepth(depth: number, f: number, top: number, slow: number): number
+	if depth <= top then
+		return depth
+	end
+	return top + (depth - top) * (1 - f * (1 - slow))
+end
+
 -- Яркость ColorCorrection зависит только от глубины: темнота получается из нулевого света, а не из принудительного чёрного.
 -- Включённый фонарь НЕ меняет освещение мира: светит только его SpotLight.
 function DepthLight.tintBrightness(brightness: number): number

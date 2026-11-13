@@ -55,6 +55,17 @@ function Cave.boxes(c)
 	return list
 end
 
+-- Доля солнечного столба расщелины 1 в точке (x, z): 1 над расщелиной, 0 дальше Margin студов от неё.
+function Cave.shaft(c, x: number, z: number): number
+	for _, cr in c.Crevices do
+		if cr.slab == 1 then
+			local dx, dz = math.max(0, math.abs(x) - cr.half), math.max(0, cr.z0 - z, z - cr.z1)
+			return math.clamp(1 - math.sqrt(dx * dx + dz * dz) / c.Shaft.Margin, 0, 1)
+		end
+	end
+	return 0
+end
+
 -- Есть ли твёрдое в точке (для тестов проходимости).
 function Cave.solidAt(list, x: number, y: number, z: number): boolean
 	for _, b in list do

@@ -5,6 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DepthLight = require(Shared.DepthLight)
 local SURFACE_Y = require(Shared.Config.Loot).SurfaceY
+local Cave = require(Shared.Cave)
+local caveCfg = require(Shared.Config.Cave)
+local SLAB_TOP = SURFACE_Y - caveCfg.Top[2] -- глубина верха плиты 1
 
 local STEP, LERP, SNAP = 0.2, 0.15, 0.002
 
@@ -81,7 +84,9 @@ while true do
 	task.wait(STEP)
 	local camera = workspace.CurrentCamera
 	if camera then
-		local t = targetFor(SURFACE_Y - camera.CFrame.Position.Y)
+		local p = camera.CFrame.Position
+		local depth = DepthLight.shaftDepth(SURFACE_Y - p.Y, Cave.shaft(caveCfg, p.X, p.Z), SLAB_TOP, caveCfg.Shaft.Slow)
+		local t = targetFor(depth)
 		local n = {}
 		for k, v in cur do
 			n[k] = stepValue(v, t[k])

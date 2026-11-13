@@ -45,4 +45,20 @@ test("cave: floor top is the level-3 depth, slope reaches slab 1 top, walls encl
 	assert(solid(cfg.X + 5, -50, 250) and solid(-cfg.X - 5, -150, 250) and solid(0, -150, cfg.ZSouth + 5))
 end)
 
+test("cave: sun shaft is full over crevice 1, fades out at Margin, never inside slab-free far areas", function()
+	local cr = cfg.Crevices[1]
+	local zc = (cr.z0 + cr.z1) / 2
+	assert(Cave.shaft(cfg, 0, zc) == 1)
+	assert(Cave.shaft(cfg, 0, cr.z1 + cfg.Shaft.Margin) == 0 and Cave.shaft(cfg, 0, cr.z0 - 1) > 0.9)
+	assert(Cave.shaft(cfg, 0, 200) == 0)
+end)
+
+test("depthlight: shaftDepth lets light reach farther below the slab and is neutral otherwise", function()
+	local DL = require("../src/shared/DepthLight")
+	assert(DL.shaftDepth(50, 1, 68, 0.25) == 50, "above the slab nothing changes")
+	assert(DL.shaftDepth(140, 0, 68, 0.25) == 140, "outside the shaft nothing changes")
+	assert(DL.shaftDepth(140, 1, 68, 0.25) == 68 + 72 * 0.25)
+	assert(DL.at(DL.shaftDepth(140, 1, 68, 0.25)).brightness > DL.at(140).brightness)
+end)
+
 return true
