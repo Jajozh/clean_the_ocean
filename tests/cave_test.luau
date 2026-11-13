@@ -67,27 +67,31 @@ test("cave: sun beam covers crevice 1 from the surface to the floor of chamber 2
 	assert(b.to > b.from and b.from > 0 and b.to < 1)
 end)
 
-test("level1: sand floor slopes gently from the shore down to the level-1 depth, then stays flat, no crevices", function()
+test("level1: beach profile (dry -> surf -> shallows -> flat), solid sand with no voids", function()
 	local l1, L = Cave.level1(cfg), cfg.Level1
+	local base = cfg.Top[2] - L.Thickness
 	local function topAt(z)
-		local top = -math.huge
-		for y = 4, cfg.Top[2] - 8, -1 do
+		for y = 4, base, -1 do
 			if Cave.solidAt(l1, 0, y - 0.5, z) then
-				top = y
-				break
+				return y
 			end
 		end
-		return top
+		return -math.huge
 	end
 	local prev = math.huge
-	for z = cfg.ZNorth + 1.5, L.ZEnd - 2, 10 do
+	for z = cfg.ZNorth - L.Dry + 1.5, L.ZEnd - 2, 10 do
 		local t = topAt(z)
 		assert(t <= prev, "floor rises at z " .. z)
 		prev = t
+		for y = t - 2, base + 1, -3 do
+			assert(Cave.solidAt(l1, 0, y, z), ("void under the beach at z %.1f y %d"):format(z, y))
+		end
 	end
-	assert(topAt(cfg.ZNorth + 1.5) >= -1, "starts at the shore")
-	assert(topAt(cfg.ZNorth + L.SlopeLength + 21.5) == cfg.Top[2] and topAt(L.ZEnd - 2) == cfg.Top[2])
-	assert((cfg.Top[1] - cfg.Top[2]) / L.SlopeLength < 0.3, "slope is gentle")
+	assert(topAt(cfg.ZNorth - 10) == cfg.Top[1], "dry beach is level under the land")
+	local zS = cfg.ZNorth + L.Surf.Length
+	assert(topAt(zS - 1.5) <= cfg.WaterTop and topAt(cfg.ZNorth + 1.5) >= cfg.WaterTop, "waterline inside the surf zone")
+	assert(topAt(zS + L.SlopeLength + 21.5) == cfg.Top[2] and topAt(L.ZEnd - 2) == cfg.Top[2], "flat deeper floor")
+	assert((cfg.Top[1] - cfg.Top[2]) / (L.SlopeLength + L.Surf.Length) < 0.3, "gentle")
 	for _, b in l1 do
 		assert(b.material == "Sand")
 	end

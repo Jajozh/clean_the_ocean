@@ -76,16 +76,27 @@ function Cave.beam(c)
 	error("no crevice on slab 1")
 end
 
--- Первый уровень отдельно: песчаные ступени Step по z, плавно уходящие от берега на глубину Top[2], затем плоское дно.
+-- Пляж и первый уровень отдельно (профиль как на схеме): сухой песок -> прибой -> мелководье -> ровное дно. Сплошной песок от основания.
 function Cave.level1(c)
 	local L, list = c.Level1, {}
-	local X, base = c.X, c.Top[2] - L.Thickness
-	local n = math.ceil(L.SlopeLength / c.Slope.Step)
-	local zFlat = c.ZNorth + L.SlopeLength
-	for i = 1, n do
-		local z0 = c.ZNorth + c.Slope.Step * (i - 1)
-		local top = c.Top[1] + (c.Top[2] - c.Top[1]) * i / n
-		table.insert(list, box("Sand", -X, X, base, top, z0, math.min(z0 + c.Slope.Step, zFlat)))
+	local X, base, step = c.X, c.Top[2] - L.Thickness, c.Slope.Step
+	local zS = c.ZNorth + L.Surf.Length -- конец прибоя
+	local zFlat = zS + L.SlopeLength -- начало ровного дна
+	local yS = c.Top[1] - L.Surf.Drop
+	local function top(z: number)
+		if z <= c.ZNorth then
+			return c.Top[1]
+		elseif z <= zS then
+			return c.Top[1] + (yS - c.Top[1]) * (z - c.ZNorth) / L.Surf.Length
+		end
+		return yS + (c.Top[2] - yS) * math.min(1, (z - zS) / L.SlopeLength)
+	end
+	table.insert(list, box("Sand", -X, X, base, c.Top[1], c.ZNorth - L.Dry, c.ZNorth))
+	local z = c.ZNorth
+	while z < zFlat do
+		local z1 = math.min(z + step, zFlat)
+		table.insert(list, box("Sand", -X, X, base, top((z + z1) / 2), z, z1))
+		z = z1
 	end
 	table.insert(list, box("Sand", -X, X, base, c.Top[2], zFlat, L.ZEnd))
 	return list
