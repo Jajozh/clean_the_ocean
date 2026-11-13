@@ -21,7 +21,7 @@ end
 -- Только первый уровень: вода над пологим песчаным дном (без расщелин и плит).
 local function level1(terrain: Terrain)
 	local L = cfg.Level1
-	fill(terrain, -cfg.X, cfg.X, cfg.Top[3], cfg.WaterTop, cfg.ZNorth, L.ZEnd, Enum.Material.Water)
+	fill(terrain, -cfg.X, cfg.X, cfg.Top[2], cfg.WaterTop, cfg.ZNorth, L.ZEnd, Enum.Material.Water)
 	local boxes = Cave.level1(cfg)
 	for _, b in boxes do
 		fill(terrain, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1, MATERIAL[b.material])
