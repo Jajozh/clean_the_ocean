@@ -71,7 +71,7 @@ test("level1: sand floor slopes gently from the shore down to the level-1 depth,
 	local l1, L = Cave.level1(cfg), cfg.Level1
 	local function topAt(z)
 		local top = -math.huge
-		for y = 4, cfg.Top[2] - 8, -1 do
+		for y = 4, cfg.Top[3] - 8, -1 do
 			if Cave.solidAt(l1, 0, y - 0.5, z) then
 				top = y
 				break
@@ -86,7 +86,8 @@ test("level1: sand floor slopes gently from the shore down to the level-1 depth,
 		prev = t
 	end
 	assert(topAt(cfg.ZNorth + 1.5) >= -1, "starts at the shore")
-	assert(topAt(cfg.ZNorth + L.SlopeLength + 21.5) == cfg.Top[2] and topAt(L.ZEnd - 2) == cfg.Top[2])
+	assert(topAt(cfg.ZNorth + L.SlopeLength + 21.5) == cfg.Top[2] and topAt(L.ShelfEnd - 2) == cfg.Top[2], "flat shelf")
+	assert(topAt(L.ShelfEnd + 2) == cfg.Top[3] and topAt(L.ZEnd - 2) == cfg.Top[3], "drop to the deep floor")
 	assert((cfg.Top[1] - cfg.Top[2]) / L.SlopeLength < 0.3, "slope is gentle")
 	for _, b in l1 do
 		assert(b.material == "Sand")

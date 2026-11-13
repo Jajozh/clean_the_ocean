@@ -76,10 +76,10 @@ function Cave.beam(c)
 	error("no crevice on slab 1")
 end
 
--- Первый уровень отдельно: песчаные ступени Step по z, плавно уходящие от берега на глубину Top[2], затем плоское дно.
+-- Первый уровень отдельно: скат Step по z от берега до полки Top[2], ровная полка до ShelfEnd, обрыв на дно Top[3] до ZEnd. Всё песок.
 function Cave.level1(c)
 	local L, list = c.Level1, {}
-	local X, base = c.X, c.Top[2] - L.Thickness
+	local X, base = c.X, c.Top[3] - L.Thickness
 	local n = math.ceil(L.SlopeLength / c.Slope.Step)
 	local zFlat = c.ZNorth + L.SlopeLength
 	for i = 1, n do
@@ -87,7 +87,8 @@ function Cave.level1(c)
 		local top = c.Top[1] + (c.Top[2] - c.Top[1]) * i / n
 		table.insert(list, box("Sand", -X, X, base, top, z0, math.min(z0 + c.Slope.Step, zFlat)))
 	end
-	table.insert(list, box("Sand", -X, X, base, c.Top[2], zFlat, L.ZEnd))
+	table.insert(list, box("Sand", -X, X, base, c.Top[2], zFlat, L.ShelfEnd))
+	table.insert(list, box("Sand", -X, X, base, c.Top[3], L.ShelfEnd, L.ZEnd))
 	return list
 end
 
