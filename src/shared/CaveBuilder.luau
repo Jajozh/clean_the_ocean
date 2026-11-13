@@ -18,13 +18,15 @@ local function terrainFill(terrain: Terrain)
 	return #boxes
 end
 
--- Только первый уровень: вода над пологим песчаным дном (без расщелин и плит).
-local function level1(terrain: Terrain)
-	local L = cfg.Level1
-	fill(terrain, -cfg.X, cfg.X, cfg.Top[2], cfg.WaterTop, cfg.ZNorth, L.ZEnd, Enum.Material.Water)
+-- Только пляж и первый уровень. Песок заливается целиком от основания (без пустот), вода (если water) над каждой коробкой
+-- отдельно: общий слой воды под песком оставлял пустоты внутри ската.
+local function level1(terrain: Terrain, water: boolean?)
 	local boxes = Cave.level1(cfg)
 	for _, b in boxes do
 		fill(terrain, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1, MATERIAL[b.material])
+		if water and b.y1 < cfg.WaterTop then
+			fill(terrain, b.x0, b.x1, b.y1, cfg.WaterTop, b.z0, b.z1, Enum.Material.Water)
+		end
 		task.wait()
 	end
 	return #boxes
