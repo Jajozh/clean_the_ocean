@@ -62,13 +62,9 @@ test("depthlight: shaftDepth lets light reach farther below the slab and is neut
 end)
 
 test("cave: sun beam covers crevice 1 from the surface to the floor of chamber 2, fading with depth", function()
-	local segs, cr = Cave.beam(cfg), cfg.Crevices[1]
-	assert(#segs == cfg.Beam.Segments and segs[1].y1 == 0 and segs[#segs].y0 == cfg.Top[3])
-	for i, s in segs do
-		assert(s.z0 == cr.z0 and s.z1 == cr.z1 and s.x1 == cr.half and s.x0 == -cr.half)
-		assert(i == 1 or (s.y1 == segs[i - 1].y0 and s.transparency > segs[i - 1].transparency), "gap or not fading at " .. i)
-	end
-	assert(segs[1].transparency == cfg.Beam.From and math.abs(segs[#segs].transparency - cfg.Beam.To) < 1e-9)
+	local b, cr = Cave.beam(cfg), cfg.Crevices[1]
+	assert(b.y1 == 0 and b.y0 == cfg.Top[3] and b.z0 == cr.z0 and b.z1 == cr.z1 and b.x1 == cr.half and b.x0 == -cr.half)
+	assert(b.to > b.from and b.from > 0 and b.to < 1)
 end)
 
 return true

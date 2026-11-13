@@ -66,21 +66,14 @@ function Cave.shaft(c, x: number, z: number): number
 	return 0
 end
 
--- Сегменты светового луча над расщелиной 1 (сверху вниз): коробка по расщелине, Transparency растёт с глубиной.
+-- Объём светового луча над расщелиной 1: коробка от поверхности до пола камеры 2 (прозрачность по глубине задаёт градиент).
 function Cave.beam(c)
-	local cr, b = nil, c.Beam
 	for _, v in c.Crevices do
 		if v.slab == 1 then
-			cr = v
+			return { x0 = -v.half, x1 = v.half, y0 = c.Top[3], y1 = 0, z0 = v.z0, z1 = v.z1, from = c.Beam.From, to = c.Beam.To }
 		end
 	end
-	local top, bottom, list = 0, c.Top[3], {}
-	local h = (top - bottom) / b.Segments
-	for i = 1, b.Segments do
-		local t = (i - 1) / (b.Segments - 1)
-		list[i] = { x0 = -cr.half, x1 = cr.half, y0 = top - h * i, y1 = top - h * (i - 1), z0 = cr.z0, z1 = cr.z1, transparency = b.From + (b.To - b.From) * t }
-	end
-	return list
+	error("no crevice on slab 1")
 end
 
 -- Есть ли твёрдое в точке (для тестов проходимости).

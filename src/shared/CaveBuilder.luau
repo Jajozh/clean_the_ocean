@@ -18,7 +18,8 @@ local function terrainFill(terrain: Terrain)
 	return #boxes
 end
 
--- Луч: полупрозрачные неоновые коробки без коллизий в папке Workspace.SunBeam (пересоздаётся).
+-- Луч: 4 невидимые стенки вокруг расщелины, на каждой SurfaceGui с градиентом прозрачности (светлее у поверхности).
+-- Папка Workspace.SunBeam пересоздаётся.
 local function beam()
 	local old = workspace:FindFirstChild("SunBeam")
 	if old then
@@ -26,16 +27,36 @@ local function beam()
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "SunBeam"
-	local col = cfg.Beam.Color
-	for i, s in Cave.beam(cfg) do
+	local b, col = Cave.beam(cfg), cfg.Beam.Color
+	local h, cx, cy, cz = b.y1 - b.y0, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2
+	local planes = { -- { size x, z, позиция, поворот }
+		{ b.x1 - b.x0, Vector3.new(cx, cy, b.z0), 0 },
+		{ b.x1 - b.x0, Vector3.new(cx, cy, b.z1), 0 },
+		{ b.z1 - b.z0, Vector3.new(b.x0, cy, cz), 90 },
+		{ b.z1 - b.z0, Vector3.new(b.x1, cy, cz), 90 },
+	}
+	for i, pl in planes do
 		local p = Instance.new("Part")
-		p.Name = "Seg" .. i
+		p.Name = "Wall" .. i
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-		p.Material = Enum.Material.Neon
-		p.Color = Color3.fromRGB(col[1], col[2], col[3])
-		p.Transparency = s.transparency
-		p.Size = Vector3.new(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0)
-		p.CFrame = CFrame.new((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, (s.z0 + s.z1) / 2)
+		p.Transparency = 1
+		p.Size = Vector3.new(pl[1], h, 0.2)
+		p.CFrame = CFrame.new(pl[2]) * CFrame.Angles(0, math.rad(pl[3]), 0)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face, gui.LightInfluence, gui.Brightness = face, 0, 3
+			gui.SizingMode, gui.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(64, 256) -- без огромной текстуры: градиент одномерный
+			gui.Parent = p
+			local fr = Instance.new("Frame")
+			fr.Size = UDim2.fromScale(1, 1)
+			fr.BorderSizePixel = 0
+			fr.BackgroundColor3 = Color3.fromRGB(col[1], col[2], col[3])
+			fr.Parent = gui
+			local g = Instance.new("UIGradient")
+			g.Rotation = 90
+			g.Transparency = NumberSequence.new(b.from, b.to)
+			g.Parent = fr
+		end
 		p.Parent = folder
 	end
 	folder.Parent = workspace
