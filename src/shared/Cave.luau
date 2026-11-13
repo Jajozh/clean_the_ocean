@@ -66,6 +66,23 @@ function Cave.shaft(c, x: number, z: number): number
 	return 0
 end
 
+-- Сегменты светового луча над расщелиной 1 (сверху вниз): коробка по расщелине, Transparency растёт с глубиной.
+function Cave.beam(c)
+	local cr, b = nil, c.Beam
+	for _, v in c.Crevices do
+		if v.slab == 1 then
+			cr = v
+		end
+	end
+	local top, bottom, list = 0, c.Top[3], {}
+	local h = (top - bottom) / b.Segments
+	for i = 1, b.Segments do
+		local t = (i - 1) / (b.Segments - 1)
+		list[i] = { x0 = -cr.half, x1 = cr.half, y0 = top - h * i, y1 = top - h * (i - 1), z0 = cr.z0, z1 = cr.z1, transparency = b.From + (b.To - b.From) * t }
+	end
+	return list
+end
+
 -- Есть ли твёрдое в точке (для тестов проходимости).
 function Cave.solidAt(list, x: number, y: number, z: number): boolean
 	for _, b in list do
