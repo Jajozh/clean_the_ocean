@@ -67,34 +67,28 @@ test("cave: sun beam covers crevice 1 from the surface to the floor of chamber 2
 	assert(b.to > b.from and b.from > 0 and b.to < 1)
 end)
 
-test("level1: beach profile (dry -> surf -> shallows -> flat), solid sand with no voids", function()
-	local l1, L = Cave.level1(cfg), cfg.Level1
-	local base = cfg.Top[2] - L.Thickness
-	local function topAt(z)
-		for y = 4, base, -1 do
-			if Cave.solidAt(l1, 0, y - 0.5, z) then
-				return y
-			end
-		end
-		return -math.huge
-	end
+test("beach: profile dry -> surf -> shallows -> flat, never rises, gentle", function()
+	local L = cfg.Level1
 	local prev = math.huge
-	for z = cfg.ZNorth - L.Dry + 1.5, L.ZEnd - 2, 10 do
-		local t = topAt(z)
-		assert(t <= prev, "floor rises at z " .. z)
+	for z = cfg.ZNorth - L.Dry, L.ZEnd, 2 do
+		local t = Cave.beachTop(cfg, z)
+		assert(t <= prev + 1e-9, "rises at z " .. z)
 		prev = t
-		for y = t - 2, base + 1, -3 do
-			assert(Cave.solidAt(l1, 0, y, z), ("void under the beach at z %.1f y %d"):format(z, y))
-		end
 	end
-	assert(topAt(cfg.ZNorth - 10) == cfg.Top[1], "dry beach is level under the land")
 	local zS = cfg.ZNorth + L.Surf.Length
-	assert(topAt(zS - 1.5) <= cfg.WaterTop and topAt(cfg.ZNorth + 1.5) >= cfg.WaterTop, "waterline inside the surf zone")
-	assert(topAt(zS + L.SlopeLength + 21.5) == cfg.Top[2] and topAt(L.ZEnd - 2) == cfg.Top[2], "flat deeper floor")
-	assert((cfg.Top[1] - cfg.Top[2]) / (L.SlopeLength + L.Surf.Length) < 0.3, "gentle")
-	for _, b in l1 do
-		assert(b.material == "Sand")
+	assert(Cave.beachTop(cfg, cfg.ZNorth - 10) == cfg.Top[1], "dry beach is level under the land")
+	assert(Cave.beachTop(cfg, cfg.ZNorth + 1) > cfg.WaterTop and Cave.beachTop(cfg, zS) < cfg.WaterTop, "waterline inside the surf zone")
+	assert(Cave.beachTop(cfg, zS + L.SlopeLength) == cfg.Top[2] and Cave.beachTop(cfg, L.ZEnd) == cfg.Top[2], "flat deeper floor")
+	local maxSlope = 0
+	for z = cfg.ZNorth, L.ZEnd - 1 do
+		maxSlope = math.max(maxSlope, math.abs(Cave.beachTop(cfg, z + 1) - Cave.beachTop(cfg, z)))
 	end
+	assert(maxSlope < 0.3, "slope per stud " .. maxSlope)
+end)
+
+test("beach: occupancy is a smooth fraction at the surface, full below, empty above", function()
+	assert(Cave.occupancy(-10, -20, 4) == 1 and Cave.occupancy(-30, -20, 4) == 0)
+	assert(math.abs(Cave.occupancy(-18, -20, 4) - 0.5) < 1e-9)
 end)
 
 return true

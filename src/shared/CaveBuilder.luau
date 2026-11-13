@@ -18,18 +18,32 @@ local function terrainFill(terrain: Terrain)
 	return #boxes
 end
 
--- Только пляж и первый уровень. Песок заливается целиком от основания (без пустот), вода (если water) над каждой коробкой
--- отдельно: общий слой воды под песком оставлял пустоты внутри ската.
-local function level1(terrain: Terrain, water: boolean?)
-	local boxes = Cave.level1(cfg)
-	for _, b in boxes do
-		fill(terrain, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1, MATERIAL[b.material])
-		if water and b.y1 < cfg.WaterTop then
-			fill(terrain, b.x0, b.x1, b.y1, cfg.WaterTop, b.z0, b.z1, Enum.Material.Water)
+-- Пляж и первый уровень без воды: карта высот Cave.beachTop записывается в воксели (4 студа) с дробной заполненностью,
+-- поэтому склон гладкий (без ступенек), а под поверхностью сплошной песок до основания.
+local CELL = 4
+local function level1(terrain: Terrain)
+	local L = cfg.Level1
+	local x0, y0, z0 = -cfg.X - 2, cfg.Top[2] - L.Thickness - 2, cfg.ZNorth - L.Dry -- кратно 4
+	local nx, ny, nz = (2 * cfg.X + 4) // CELL, (4 - y0) // CELL, (L.ZEnd - z0) // CELL
+	local materials, occupancy = {}, {}
+	for xi = 1, nx do
+		materials[xi], occupancy[xi] = {}, {}
+		for yi = 1, ny do
+			materials[xi][yi], occupancy[xi][yi] = {}, {}
 		end
-		task.wait()
 	end
-	return #boxes
+	for zi = 1, nz do
+		local top = Cave.beachTop(cfg, z0 + (zi - 0.5) * CELL)
+		for yi = 1, ny do
+			local occ = Cave.occupancy(top, y0 + (yi - 1) * CELL, CELL)
+			for xi = 1, nx do
+				materials[xi][yi][zi] = if occ > 0 then Enum.Material.Sand else Enum.Material.Air
+				occupancy[xi][yi][zi] = occ
+			end
+		end
+	end
+	terrain:WriteVoxels(Region3.new(Vector3.new(x0, y0, z0), Vector3.new(x0 + nx * CELL, y0 + ny * CELL, z0 + nz * CELL)), CELL, materials, occupancy)
+	return nx * ny * nz
 end
 
 -- Луч: 4 невидимые стенки вокруг расщелины, на каждой SurfaceGui с градиентом прозрачности (светлее у поверхности).
