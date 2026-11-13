@@ -76,6 +76,21 @@ function Cave.beam(c)
 	error("no crevice on slab 1")
 end
 
+-- Первый уровень отдельно: песчаные ступени Step по z, плавно уходящие от берега на глубину Top[2], затем плоское дно.
+function Cave.level1(c)
+	local L, list = c.Level1, {}
+	local X, base = c.X, c.Top[2] - L.Thickness
+	local n = math.ceil(L.SlopeLength / c.Slope.Step)
+	local zFlat = c.ZNorth + L.SlopeLength
+	for i = 1, n do
+		local z0 = c.ZNorth + c.Slope.Step * (i - 1)
+		local top = c.Top[1] + (c.Top[2] - c.Top[1]) * i / n
+		table.insert(list, box("Sand", -X, X, base, top, z0, math.min(z0 + c.Slope.Step, zFlat)))
+	end
+	table.insert(list, box("Sand", -X, X, base, c.Top[2], zFlat, L.ZEnd))
+	return list
+end
+
 -- Есть ли твёрдое в точке (для тестов проходимости).
 function Cave.solidAt(list, x: number, y: number, z: number): boolean
 	for _, b in list do

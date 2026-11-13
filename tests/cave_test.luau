@@ -67,4 +67,30 @@ test("cave: sun beam covers crevice 1 from the surface to the floor of chamber 2
 	assert(b.to > b.from and b.from > 0 and b.to < 1)
 end)
 
+test("level1: sand floor slopes gently from the shore down to the level-1 depth, then stays flat, no crevices", function()
+	local l1, L = Cave.level1(cfg), cfg.Level1
+	local function topAt(z)
+		local top = -math.huge
+		for y = 4, cfg.Top[2] - 8, -1 do
+			if Cave.solidAt(l1, 0, y - 0.5, z) then
+				top = y
+				break
+			end
+		end
+		return top
+	end
+	local prev = math.huge
+	for z = cfg.ZNorth + 1.5, L.ZEnd - 2, 10 do
+		local t = topAt(z)
+		assert(t <= prev, "floor rises at z " .. z)
+		prev = t
+	end
+	assert(topAt(cfg.ZNorth + 1.5) >= -1, "starts at the shore")
+	assert(topAt(cfg.ZNorth + L.SlopeLength + 21.5) == cfg.Top[2] and topAt(L.ZEnd - 2) == cfg.Top[2])
+	assert((cfg.Top[1] - cfg.Top[2]) / L.SlopeLength < 0.3, "slope is gentle")
+	for _, b in l1 do
+		assert(b.material == "Sand")
+	end
+end)
+
 return true

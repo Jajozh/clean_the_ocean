@@ -18,6 +18,18 @@ local function terrainFill(terrain: Terrain)
 	return #boxes
 end
 
+-- Только первый уровень: вода над пологим песчаным дном (без расщелин и плит).
+local function level1(terrain: Terrain)
+	local L = cfg.Level1
+	fill(terrain, -cfg.X, cfg.X, cfg.Top[2], cfg.WaterTop, cfg.ZNorth, L.ZEnd, Enum.Material.Water)
+	local boxes = Cave.level1(cfg)
+	for _, b in boxes do
+		fill(terrain, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1, MATERIAL[b.material])
+		task.wait()
+	end
+	return #boxes
+end
+
 -- Луч: 4 невидимые стенки вокруг расщелины, на каждой SurfaceGui с градиентом прозрачности (светлее у поверхности).
 -- Папка Workspace.SunBeam пересоздаётся.
 local function beam()
@@ -63,4 +75,4 @@ local function beam()
 	return #folder:GetChildren()
 end
 
-return { terrain = terrainFill, beam = beam }
+return { terrain = terrainFill, beam = beam, level1 = level1 }
