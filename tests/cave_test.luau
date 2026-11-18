@@ -55,7 +55,7 @@ test("chamber 3: shelf-2 slab over open water, floor at depth 307, rock walls, c
 end)
 
 test("dunes: bounded by Amp, deterministic, vary along x, zero on the dry beach and where the drop ends", function()
-	local amp = L.Dune.Amp
+	local amp = L.Dune.Amp + L.Dune.Amp2
 	local lo, hi = math.huge, -math.huge
 	for x = -120, 120, 6 do
 		for z = cfg.ZNorth, L.Plateau1End, 6 do

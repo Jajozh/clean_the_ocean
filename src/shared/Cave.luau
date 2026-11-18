@@ -39,12 +39,14 @@ local function noise(x: number, z: number, wave: number): number
 	return a + (b - a) * tz
 end
 
--- Высота песка с дюнами: профиль + рябь ±Amp. Рябь выключена на сухом пляже и в конце ухода на глубину (границы остаются точными).
+-- Высота песка с дюнами: профиль + рябь до ±(Amp + Amp2). Рябь выключена на сухом пляже и в конце ухода на глубину (границы остаются точными).
 function Cave.sandTop(c, x: number, z: number): number
 	local L = c.Level1
 	local fadeIn = smooth((z - c.ZNorth) / 20)
 	local fadeOut = 1 - smooth((z - L.Plateau1End) / L.DropLength)
-	return Cave.surfaceTop(c, z) + (noise(x, z, L.Dune.Wave) * 2 - 1) * L.Dune.Amp * fadeIn * fadeOut
+	local D = L.Dune
+	local dunes = (noise(x, z, D.Wave) * 2 - 1) * D.Amp + (noise(x + 500, z + 500, D.Wave2) * 2 - 1) * D.Amp2
+	return Cave.surfaceTop(c, z) + dunes * fadeIn * fadeOut
 end
 
 -- Начало камеры 3 (конец ухода на глубину).
