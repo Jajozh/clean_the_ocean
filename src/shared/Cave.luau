@@ -49,6 +49,20 @@ function Cave.sandTop(c, x: number, z: number): number
 	return Cave.surfaceTop(c, z) + dunes * fadeIn * fadeOut
 end
 
+-- Материал песчаного верха: скальные пятна (по шуму) на глубине, чтобы дно не было одной песочной простынёй.
+function Cave.patchMaterial(c, x: number, z: number): string
+	local deep = Cave.surfaceTop(c, z) < c.WaterTop - 15
+	return if deep and noise(x + 900, z + 900, 70) > 0.74 then "Rock" else "Sand"
+end
+
+-- Высота дна под (x, z): песок с дюнами до камеры 3, дальше верх полки 2.
+function Cave.floorY(c, x: number, z: number): number
+	if z < Cave.chamberStart(c) then
+		return Cave.sandTop(c, x, z)
+	end
+	return c.Top[3]
+end
+
 -- Начало камеры 3 (конец ухода на глубину).
 function Cave.chamberStart(c): number
 	return c.Level1.Plateau1End + c.Level1.DropLength
@@ -70,7 +84,7 @@ function Cave.column(c, x: number, z: number)
 	local out, ax = {}, math.abs(x)
 	if z < c.Level1.Plateau1End or z < Cave.chamberStart(c) then
 		if ax <= c.X then
-			table.insert(out, { y0 = base, y1 = Cave.sandTop(c, x, z), material = "Sand" })
+			table.insert(out, { y0 = base, y1 = Cave.sandTop(c, x, z), material = Cave.patchMaterial(c, x, z) })
 		end
 		return out
 	end

@@ -1,4 +1,4 @@
--- Записывает берег и подводные уровни из Cave в Terrain вокселями (4 студа) с дробной заполненностью: склоны гладкие, внутри песка пустот нет.
+-- Записывает берег и подводные уровни из Cave в Terrain (вода над песком и в камере 3, если water ~= false) вокселями (4 студа) с дробной заполненностью: склоны гладкие, внутри песка пустот нет.
 -- Запускать в Edit (требует Roblox API). Пишет кусками по z, чтобы не раздувать память.
 local Cave = require("./Cave")
 local cfg = require("./Config/Cave")
@@ -6,7 +6,7 @@ local cfg = require("./Config/Cave")
 local CELL, CHUNK, SUB = 4, 8, 4 -- SUB: подвыборок по z внутри вокселя (площадь, а не одна точка: иначе склон идёт волнами)
 local MATERIAL = { Sand = Enum.Material.Sand, Rock = Enum.Material.Slate, Basalt = Enum.Material.Basalt }
 
-return function(terrain: Terrain)
+return function(terrain: Terrain, water: boolean?)
 	local L = cfg.Level1
 	local x0, y0, z0 = -cfg.X - cfg.Wall - 2, cfg.Top[4] - cfg.Floor - 1, cfg.ZNorth - L.Dry -- кратно 4
 	local nx, ny, nz = (-2 * x0) // CELL, (4 - y0) // CELL, (L.ZEnd - z0) // CELL
@@ -36,6 +36,8 @@ return function(terrain: Terrain)
 					end
 					if sum > 0 then
 						materials[xi][yi][zi], occupancy[xi][yi][zi] = MATERIAL[mat], sum / SUB
+					elseif water ~= false and math.abs(x) <= cfg.X and cellY < cfg.WaterTop then
+						materials[xi][yi][zi], occupancy[xi][yi][zi] = Enum.Material.Water, math.clamp((cfg.WaterTop - cellY) / CELL, 0, 1)
 					end
 				end
 			end
