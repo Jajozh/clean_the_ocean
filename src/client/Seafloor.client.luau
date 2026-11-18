@@ -32,7 +32,8 @@ local build = {}
 function build.rock(it, material)
 	local s = it.size
 	local cf = CFrame.new(it.x, it.y + s * 0.3, it.z) * CFrame.Angles(it.tilt, it.rot, it.tilt * 0.7)
-	part(Enum.PartType.Block, material, pick(GREYS, it.rot / 6.3), Vector3.new(s, s * 0.7, s * 0.9), cf)
+	-- Половина валунов круглые (шар сплющен), половина угловатые: так силуэты разные.
+	part(if it.tilt > 0 then Enum.PartType.Ball else Enum.PartType.Block, material, pick(GREYS, it.rot / 6.3), Vector3.new(s, s * 0.7, s * 0.9), cf)
 end
 
 function build.seagrass(it)
