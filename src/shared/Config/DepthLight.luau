@@ -24,7 +24,7 @@ return {
 		Deep = { density = 0.8, tint = { 0.4, 0.45, 0.7 } },
 	},
 	-- Завеса: чёрные плиты каждые Step студов (4 = 1 м) до Bottom, шириной Size вокруг центра. Сверху вниз глубже = темнее.
-	Veil = { Step = 4, Bottom = 325, Size = 1600, CenterX = 0, CenterZ = 150 },
+	Veil = { Step = 1, Bottom = 325, Size = 1600, CenterX = 0, CenterZ = 150 },
 	-- PROTOTYPE: фонарь на голове. Key = имя Enum.KeyCode.
 	-- Levels[n] выбирается атрибутом игрока FlashlightLevel (по умолчанию 1).
 	Flashlight = {
