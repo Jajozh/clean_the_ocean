@@ -32,7 +32,7 @@ end)
 test("columns before the chamber are solid sand from the base up to the profile (no voids)", function()
 	local base = cfg.Top[4] - cfg.Floor
 	for z = cfg.ZNorth - L.Dry + 1.5, Cave.chamberStart(cfg) - 2, 7 do
-		local top = Cave.surfaceTop(cfg, z)
+		local top = Cave.sandTop(cfg, 0, z)
 		for y = top - 1, base + 1, -3 do
 			assert(solid(0, y, z), ("void at z %.1f y %.1f"):format(z, y))
 		end
@@ -52,6 +52,22 @@ test("chamber 3: shelf-2 slab over open water, floor at depth 307, rock walls, c
 		assert(not solid(0, y, zc), "crevice blocked at y " .. y)
 	end
 	assert(solid(cr.half + 5, cfg.Top[3] - 3, zc), "rock beside the crevice")
+end)
+
+test("dunes: bounded by Amp, deterministic, vary along x, zero on the dry beach and where the drop ends", function()
+	local amp = L.Dune.Amp
+	local lo, hi = math.huge, -math.huge
+	for x = -120, 120, 6 do
+		for z = cfg.ZNorth, L.Plateau1End, 6 do
+			local d = Cave.sandTop(cfg, x, z) - Cave.surfaceTop(cfg, z)
+			assert(math.abs(d) <= amp + 1e-9, "dune too tall")
+			assert(d == Cave.sandTop(cfg, x, z) - Cave.surfaceTop(cfg, z), "not deterministic")
+			lo, hi = math.min(lo, d), math.max(hi, d)
+		end
+	end
+	assert(hi - lo > amp, "dunes are flat")
+	assert(Cave.sandTop(cfg, 40, cfg.ZNorth - 5) == cfg.Top[1], "dry beach level")
+	assert(Cave.sandTop(cfg, 40, Cave.chamberStart(cfg)) == cfg.Top[3], "shelf 2 starts exactly")
 end)
 
 test("occupancy: fraction of the voxel covered, material of the largest share", function()

@@ -24,6 +24,29 @@ function Cave.surfaceTop(c, z: number): number
 	return T[2] + (T[3] - T[2]) * smooth((z - L.Plateau1End) / L.DropLength)
 end
 
+local function lattice(i: number, j: number): number
+	local v = math.sin(i * 127.1 + j * 311.7) * 43758.5453
+	return v - math.floor(v)
+end
+
+-- Гладкий шум 0..1 (value noise) с периодом wave.
+local function noise(x: number, z: number, wave: number): number
+	local fx, fz = x / wave, z / wave
+	local ix, iz = math.floor(fx), math.floor(fz)
+	local tx, tz = smooth(fx - ix), smooth(fz - iz)
+	local a = lattice(ix, iz) + (lattice(ix + 1, iz) - lattice(ix, iz)) * tx
+	local b = lattice(ix, iz + 1) + (lattice(ix + 1, iz + 1) - lattice(ix, iz + 1)) * tx
+	return a + (b - a) * tz
+end
+
+-- Высота песка с дюнами: профиль + рябь ±Amp. Рябь выключена на сухом пляже и в конце ухода на глубину (границы остаются точными).
+function Cave.sandTop(c, x: number, z: number): number
+	local L = c.Level1
+	local fadeIn = smooth((z - c.ZNorth) / 20)
+	local fadeOut = 1 - smooth((z - L.Plateau1End) / L.DropLength)
+	return Cave.surfaceTop(c, z) + (noise(x, z, L.Dune.Wave) * 2 - 1) * L.Dune.Amp * fadeIn * fadeOut
+end
+
 -- Начало камеры 3 (конец ухода на глубину).
 function Cave.chamberStart(c): number
 	return c.Level1.Plateau1End + c.Level1.DropLength
@@ -45,7 +68,7 @@ function Cave.column(c, x: number, z: number)
 	local out, ax = {}, math.abs(x)
 	if z < c.Level1.Plateau1End or z < Cave.chamberStart(c) then
 		if ax <= c.X then
-			table.insert(out, { y0 = base, y1 = Cave.surfaceTop(c, z), material = "Sand" })
+			table.insert(out, { y0 = base, y1 = Cave.sandTop(c, x, z), material = "Sand" })
 		end
 		return out
 	end
