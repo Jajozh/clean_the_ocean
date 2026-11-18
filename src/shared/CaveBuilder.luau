@@ -3,7 +3,7 @@
 local Cave = require("./Cave")
 local cfg = require("./Config/Cave")
 
-local CELL, CHUNK = 4, 8
+local CELL, CHUNK, SUB = 4, 8, 4 -- SUB: подвыборок по z внутри вокселя (площадь, а не одна точка: иначе склон идёт волнами)
 local MATERIAL = { Sand = Enum.Material.Sand, Rock = Enum.Material.Slate, Basalt = Enum.Material.Basalt }
 
 return function(terrain: Terrain)
@@ -20,15 +20,22 @@ return function(terrain: Terrain)
 			end
 		end
 		for zi = 1, n do
-			local z = z0 + (zc + zi - 0.5) * CELL
+			local zCell = z0 + (zc + zi - 1) * CELL
 			for xi = 1, nx do
-				local ivs = Cave.column(cfg, x0 + (xi - 0.5) * CELL, z)
-				if #ivs > 0 then
-					for yi = 1, ny do
-						local occ, mat = Cave.occupancy(ivs, y0 + (yi - 1) * CELL, CELL)
-						if occ > 0 then
-							materials[xi][yi][zi], occupancy[xi][yi][zi] = MATERIAL[mat], occ
-						end
+				local x = x0 + (xi - 0.5) * CELL
+				local subs = {}
+				for k = 1, SUB do
+					subs[k] = Cave.column(cfg, x, zCell + (k - 0.5) * CELL / SUB)
+				end
+				for yi = 1, ny do
+					local cellY, sum, mat = y0 + (yi - 1) * CELL, 0, nil
+					for k = 1, SUB do
+						local occ, m = Cave.occupancy(subs[k], cellY, CELL)
+						sum += occ
+						mat = mat or m
+					end
+					if sum > 0 then
+						materials[xi][yi][zi], occupancy[xi][yi][zi] = MATERIAL[mat], sum / SUB
 					end
 				end
 			end
