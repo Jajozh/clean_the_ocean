@@ -37,7 +37,7 @@ end)
 test("depthlight: level 2 (around 136) is dark but still visible", function()
 	for _, d in { 136, 150, 165 } do
 		local v = DepthLight.at(d)
-		assert(v.brightness >= 0.002 and v.brightness <= 0.06, ("brightness %.2f at %d"):format(v.brightness, d))
+		assert(v.brightness >= 0.002 and v.brightness <= 0.1, ("brightness %.2f at %d"):format(v.brightness, d))
 		assert(v.ambient[3] >= 0.04, "ambient too dark at " .. d)
 	end
 end)
@@ -118,7 +118,7 @@ end)
 
 test("depthlight: sky light (EnvironmentDiffuse/Specular scale) is full at the surface and exactly 0 on level 3", function()
 	assert(DepthLight.at(0).envScale == 1)
-	assert(DepthLight.at(136).envScale <= 0.12 and DepthLight.at(136).envScale > 0)
+	assert(DepthLight.at(136).envScale <= 0.2 and DepthLight.at(136).envScale > 0)
 	for _, d in { 295, 300, 400 } do
 		assert(DepthLight.at(d).envScale == 0, "envScale at " .. d)
 		local w = DepthLight.at(d).waterColor
@@ -149,8 +149,8 @@ test("light: red is absorbed faster than blue (water turns blue with depth)", fu
 	assert(deep[1] / top[1] < deep[3] / top[3], "red did not fade faster than blue")
 end)
 
-test("light: formula reproduces the level feel: level 2 floor ~1% sun (ambient ~10%), level 3 floor black, no leftover key table", function()
-	assert(math.abs(DepthLight.at(136).brightness - 0.013) < 0.01)
+test("light: formula reproduces the level feel: level 2 floor ~8% sun, level 3 floor black, no leftover key table", function()
+	assert(math.abs(DepthLight.at(136).brightness - 0.078) < 0.01)
 	assert(DepthLight.at(307).brightness == 0)
 	assert((cfg :: any).keys == nil, "the keyframe table must be gone")
 end)

@@ -1,4 +1,4 @@
--- Контракт формы острова v8 (из Config/IslandMap): песок под базами, плоская трава, рваная кромка, Swim южнее суши, бухты, стена z = Decor.WallZ. Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
+-- Контракт формы острова (из Config/IslandMap): песок под базами, трава и ярусы скал на севере, рваная кромка, Swim южнее суши, бухты, стена z = Decor.WallZ. Клетка (cx, cz) покрывает x из [cx * Cell, (cx + 1) * Cell), z аналогично.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local Layout = require("../src/shared/Layout")
@@ -138,15 +138,21 @@ test("shape: island is 240..400 wide and 100..300 deep, centred on x = 0", funct
 	assert(math.abs(b.minX + b.maxX) <= 120, "off centre")
 end)
 
-test("groundY: every land cell is flat at y = 2, no slope or steps down to the shore (shore is a vertical rim)", function()
-	local n = 0
+test("groundY: sand and low grass are flat at y = 2, mountain level n rises to 2 + 7n and stays out of the front bay", function()
+	local n, high = 0, 0
 	eachCell(function(cx, cz)
 		if shape:isLand(cx, cz) then
-			assert(shape:groundY(cx, cz) == 2, ("cell %d,%d is not flat"):format(cx, cz))
+			local ch = mapChar(cx, cz)
+			assert(shape:groundY(cx, cz) == 2 + 7 * (tonumber(ch) or 0), ("cell %d,%d (%s) has y %s"):format(cx, cz, ch, tostring(shape:groundY(cx, cz))))
+			if shape:groundY(cx, cz) > 2 then
+				assert(center(cz) < WALL_Z or math.abs(center(cx)) > 124, "a mountain cell in the front bay")
+				high += 1
+			end
 			n += 1
 		end
 	end)
-	assert(n > 1000)
+	assert(n > 1000 and high > 800, ("%d land cells, %d on tiers"):format(n, high))
+	assert(shape:groundY(-9999, -9999) == 2, "outside the map falls back to ground level")
 end)
 
 local function sandAt(x: number, z: number)
@@ -225,6 +231,17 @@ test("runs: carry kind equal to shape:kind, runs never mix kinds", function()
 	end
 end)
 
+test("runs: flat runs (terrain beach) and mountain runs (parts) split the land without loss", function()
+	local flat, rock = shape:flatRuns(), shape:cliffRuns()
+	assert(#flat > 0 and #rock > 0 and #flat + #rock == #shape:runs())
+	for _, r in flat do
+		assert(r.y == 2, "a mountain run in the beach")
+	end
+	for _, r in rock do
+		assert(r.y > 2, "a flat run among the mountains")
+	end
+end)
+
 test("runs: merged, so far fewer parts than cells", function()
 	assert(#shape:runs() * 4 < landCount())
 end)
@@ -239,7 +256,7 @@ test("barrier: cells are land, away from spawns, none on the beach front", funct
 		local s = layout:spawnPosition(i)
 		for _, c in cells do
 			local dx, dz = center(c.cx) - s.x, center(c.cz) - s.z
-			assert(dx * dx + dz * dz > 30 * 30, "barrier next to spawn " .. i)
+			assert(dx * dx + dz * dz > 18 * 18, "barrier next to spawn " .. i) -- крайняя база стоит у бокового отрога, стена идёт по его подножию
 		end
 	end
 end)
@@ -263,6 +280,7 @@ test("barrier: playable land is sealed (8-neighbour flood from the hub), north l
 				local nx, nz = cx + dx, cz + dz
 				if not (dx == 0 and dz == 0) then
 					if shape:isLand(nx, nz) then
+						assert(wall[nx .. "," .. nz] or shape:groundY(nx, nz) == 2, ("mountain reachable at %d,%d"):format(nx, nz))
 						local key = nx .. "," .. nz
 						if not wall[key] and not seen[key] then
 							seen[key] = true

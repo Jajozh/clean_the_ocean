@@ -72,7 +72,7 @@ test("bases: one straight row, x from Row.X, ascending", function()
 			assert(p.x > layout:basePosition(i - 1).x, "bases are not ordered left to right")
 		end
 	end
-	assert(cfg.Row.X[1] == -90 and cfg.Row.X[2] == -42 and cfg.Row.X[3] == 42 and cfg.Row.X[4] == 90)
+	assert(cfg.Row.X[1] == -100 and cfg.Row.X[2] == -44 and cfg.Row.X[3] == 59 and cfg.Row.X[4] == 115)
 end)
 
 test("bases: index out of range is rejected", function()
@@ -98,7 +98,7 @@ test("bases: footprints do not overlap each other or hub buildings", function()
 	end
 end)
 
-test("hub: Shop and Upgrades sit between the two middle bases and do not overlap", function()
+test("hub: Shop and Upgrades stand in the middle of the row, centred between the front and back edges of the platforms", function()
 	local list = layout:hubBuildings()
 	assert(#list == 2)
 	local byId = {}
@@ -109,10 +109,19 @@ test("hub: Shop and Upgrades sit between the two middle bases and do not overlap
 	assert(byId.Shop.x == cfg.Hub.x + cfg.HubBuildings[1].x and byId.Shop.z == cfg.Hub.z + cfg.HubBuildings[1].z)
 	assert(not overlap(hubRect(cfg.HubBuildings[1]), hubRect(cfg.HubBuildings[2])))
 	local mid = cfg.MaxPlayers // 2
-	local left, right = layout:basePosition(mid), layout:basePosition(mid + 1)
+	local left, right = layout:platform(mid).maxX, layout:wing(mid + 1).minX
+	local deck = layout:platform(mid)
+	local x0, x1 = math.huge, -math.huge
 	for _, b in list do
-		assert(b.x - b.sizeX / 2 > left.x and b.x + b.sizeX / 2 < right.x, b.id .. " is not between the middle bases")
+		local half = b.sizeX / 2 + 1 -- крыша шире здания на стад с каждой стороны
+		x0, x1 = math.min(x0, b.x - half), math.max(x1, b.x + half)
+		assert(b.sizeX >= 12, b.id .. " is too small")
+		assert(math.abs(b.z - (deck.minZ + deck.maxZ) / 2) < 0.05, b.id .. " is not centred in depth: " .. b.z)
 	end
+	local before, after = x0 - left, right - x1
+	assert(before >= 10 and after >= 10, ("not enough room around the hub: %.1f and %.1f"):format(before, after))
+	assert(math.abs(before - after) < 0.05, ("not in the middle: %.1f vs %.1f"):format(before, after))
+	assert(math.abs(cfg.Hub.x) < 0.05, "the opening is the middle of the island")
 end)
 
 test("swim: rectangle from the config, multiples of Cell, wider than the base row", function()
@@ -175,6 +184,7 @@ test("slots: required counts, no Shop on the base anymore", function()
 	assert(count("ShowcaseButton") == 8)
 	assert(count("Aquarium") == 0, "aquariums are removed")
 	assert(count("Recycler") == 1)
+	assert(count("Polisher") == 1)
 	assert(count("Shop") == 0)
 	slotsByName()
 end)
@@ -182,7 +192,7 @@ end)
 test("slots: every footprint is inside the base and footprints do not overlap", function()
 	local list = layout:baseSlots()
 	for _, s in list do
-		assert(math.abs(s.x) + s.sizeX / 2 <= cfg.Base.Width / 2, s.name .. " out of X")
+		assert((s.slotType == "Recycler" or s.slotType == "Polisher") or math.abs(s.x) + s.sizeX / 2 <= cfg.Base.Width / 2, s.name .. " out of X")
 		assert(math.abs(s.z) + s.sizeZ / 2 <= cfg.Base.Depth / 2, s.name .. " out of Z")
 	end
 	for i = 1, #list do
@@ -215,7 +225,7 @@ test("slots: recycler front-left of the showcases, base is narrow (<= 36) and ev
 	assert(map.Recycler.x < 0 and map.Recycler.z > maxZ)
 	assert(cfg.Base.Width <= 36, "base width " .. cfg.Base.Width)
 	for _, sl in layout:baseSlots() do
-		assert(math.abs(sl.x) + sl.sizeX / 2 <= cfg.Base.Width / 2, sl.name .. " sticks out of the base width")
+		assert((sl.slotType == "Recycler" or sl.slotType == "Polisher") or math.abs(sl.x) + sl.sizeX / 2 <= cfg.Base.Width / 2, sl.name .. " sticks out of the base width")
 	end
 end)
 
@@ -239,6 +249,133 @@ end)
 
 test("ocean: deep enough and wide enough", function()
 	assert(cfg.Ocean.Depth > 0 and cfg.Ocean.Half >= 400)
+end)
+
+-- Настил базы: основной прямоугольник и крыло слева под машиной.
+local function decks(i)
+	return { layout:platform(i), layout:wing(i) }
+end
+
+-- Прямоугольник машины в мире по конфигу (слот + сдвиг, размер с учётом поворота на 90°).
+local function machineRect(i, slotName, offset, yaw, size)
+	local w = layout:slotWorldPosition(i, slotsByName()[slotName])
+	local x, z = w.x + offset[1], w.z + offset[3]
+	local sx, sz = size[1], size[3]
+	if math.abs(math.sin(yaw)) > 0.5 then
+		sx, sz = sz, sx
+	end
+	return { minX = x - sx / 2, maxX = x + sx / 2, minZ = z - sz / 2, maxZ = z + sz / 2 }
+end
+
+local recyclerCfg = require("../src/shared/Config/Recycler")
+local polisherCfg = require("../src/shared/Config/Polisher")
+local function recyclerRect(i)
+	return machineRect(i, "Recycler", recyclerCfg.Offset, recyclerCfg.Yaw, require("../src/shared/Recycler").size(recyclerCfg))
+end
+local function polisherRect(i)
+	return machineRect(i, "Polisher", polisherCfg.Offset, polisherCfg.Yaw, polisherCfg.Size)
+end
+
+local function covered(rects, x: number, z: number)
+	for _, r in rects do
+		if x >= r.minX - EPS and x <= r.maxX + EPS and z >= r.minZ - EPS and z <= r.maxZ + EPS then
+			return true
+		end
+	end
+	return false
+end
+
+local function fits(rects, a)
+	for x = a.minX, a.maxX + EPS, (a.maxX - a.minX) / 40 do
+		for z = a.minZ, a.maxZ + EPS, (a.maxZ - a.minZ) / 40 do
+			if not covered(rects, x, z) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+test("platform: recycler and polisher (a row along z, face into the base) are fully on the deck and do not overlap", function()
+	for i = 1, cfg.MaxPlayers do
+		local m, q, p = recyclerRect(i), polisherRect(i), layout:basePosition(i)
+		assert(m.maxZ - m.minZ > m.maxX - m.minX, "recycler must lie along z")
+		assert(math.abs(recyclerCfg.Yaw + math.pi / 2) < 1e-9, "recycler face must look into the base (+x)")
+		assert(m.maxX < q.minX or q.maxX < m.minX or m.maxZ < q.minZ or q.maxZ < m.minZ, "polisher overlaps recycler")
+		assert(q.maxZ < m.minZ and m.minZ - q.maxZ < 4 and q.minX < m.minX and q.minX - layout:wing(i).minX < 1, "polisher must stand right behind the recycler, close to the outer edge of the deck")
+		assert(math.abs(polisherCfg.Yaw - (recyclerCfg.Yaw + math.pi)) < 1e-9, "polisher faces the opposite way to the recycler (outwards)")
+		assert(fits(decks(i), m), "recycler of base " .. i .. " hangs over the platform")
+		assert(fits(decks(i), q), "polisher of base " .. i .. " hangs over the platform")
+		assert(m.minX < layout:platform(i).minX and p.x > m.maxX, "recycler stands on the left wing")
+		for _, slot in layout:baseSlots() do
+			local w = layout:slotWorldPosition(i, slot)
+			assert(fits(decks(i), { minX = w.x - slot.sizeX / 2, maxX = w.x + slot.sizeX / 2, minZ = w.z - slot.sizeZ / 2, maxZ = w.z + slot.sizeZ / 2 }), slot.name .. " off the platform")
+		end
+		local main, wing = layout:platform(i), layout:wing(i)
+		assert(wing.maxX == main.minX and wing.maxZ == main.maxZ and wing.height == main.height, "the wing must continue the main deck")
+		assert(wing.minZ == main.minZ, "no notch in the corner: the wing is as deep as the main deck")
+	end
+end)
+
+test("platform: neighbouring bases keep a gap of at least 4 studs, wings included", function()
+	for i = 1, cfg.MaxPlayers - 1 do
+		local right = math.max(layout:platform(i).maxX, layout:wing(i).maxX)
+		local left = math.min(layout:platform(i + 1).minX, layout:wing(i + 1).minX)
+		assert(left - right >= 4, ("bases %d and %d are %d studs apart"):format(i, i + 1, left - right))
+	end
+end)
+
+test("fence: surrounds the deck from outside, leaves a centred gate in front, no overlaps, on sand", function()
+	local C, fc = cfg.Cell, cfg.Fence
+	local shape = require("../src/shared/IslandShape").new(cfg, layout)
+	for i = 1, cfg.MaxPlayers do
+		local d, w = layout:platform(i), layout:wing(i)
+		local segs = layout:fence(i)
+		assert(#segs == 5)
+		for a = 1, #segs do
+			local s = segs[a]
+			assert(s.maxX > s.minX and s.maxZ > s.minZ)
+			for _, r in { d, w } do
+				assert(s.maxX <= r.minX + 1e-9 or s.minX >= r.maxX - 1e-9 or s.maxZ <= r.minZ + 1e-9 or s.minZ >= r.maxZ - 1e-9, "fence stands on the deck")
+			end
+			for b = a + 1, #segs do
+				local o = segs[b]
+				assert(s.maxX <= o.minX + 1e-9 or o.maxX <= s.minX + 1e-9 or s.maxZ <= o.minZ + 1e-9 or o.maxZ <= s.minZ + 1e-9, "fence segments overlap")
+			end
+			for _, x in { s.minX, s.maxX - 0.01 } do
+				for _, z in { s.minZ, s.maxZ - 0.01 } do
+					assert(shape:kind(math.floor(x / C), math.floor(z / C)) == "sand", "fence off the sand")
+				end
+			end
+		end
+		local fl, fr = segs[4], segs[5]
+		assert(math.abs(fr.minX - fl.maxX - fc.Gate) < 1e-9 and math.abs((fr.minX + fl.maxX) / 2 - (w.minX + d.maxX) / 2) < 1e-9, "gate is not centred on the fence")
+		assert(fl.minZ == d.maxZ and fr.minZ == d.maxZ, "the gate is in the front")
+		assert(fc.Gate >= 16 and fc.Height > 0, "the gate must let a player pass")
+		if i < cfg.MaxPlayers then
+			local nw = layout:fence(i + 1)[2]
+			assert(nw.minX - segs[3].maxX >= 2, "fences of neighbouring bases are too close")
+		end
+	end
+end)
+
+test("platform: low, on sand near the water, spawn in front of it", function()
+	local shape = require("../src/shared/IslandShape").new(cfg, layout)
+	local C = cfg.Cell
+	for i = 1, cfg.MaxPlayers do
+		for _, r in decks(i) do
+			assert(r.height > 0 and r.height <= 1.5, "must be low enough to walk onto")
+			for _, x in { r.minX, r.maxX - 0.01 } do
+				for _, z in { r.minZ, r.maxZ - 0.01 } do
+					assert(shape:kind(math.floor(x / C), math.floor(z / C)) == "sand", ("platform %d off the sand at %d,%d"):format(i, x, z))
+				end
+			end
+			assert(r.maxZ >= 28, "bases must be close to the water, front edge " .. r.maxZ)
+		end
+		local spawn = layout:spawnPosition(i)
+		assert(spawn.z - 3 >= layout:platform(i).maxZ, "spawn overlaps the platform")
+		assert(shape:kind(math.floor(spawn.x / C), math.floor((spawn.z + 3) / C)) == "sand", "spawn off the sand")
+	end
 end)
 
 return true

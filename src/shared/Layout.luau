@@ -31,6 +31,39 @@ function Layout:basePosition(i: number)
 	return { x = self.cfg.Row.X[i], y = 0, z = self.cfg.Row.Z }
 end
 
+-- Платформа базы в мировых координатах (на песке, верх на height выше).
+function Layout:platform(i: number)
+	local p, pc = self:basePosition(i), self.cfg.Platform
+	local half = self.cfg.Base.Width / 2
+	return { minX = p.x - half, maxX = p.x + half, minZ = p.z - pc.Back, maxZ = p.z + pc.Front, height = pc.Height }
+end
+
+-- Крыло платформы слева под машиной переработки: продолжает основной настил.
+function Layout:wing(i: number)
+	local p, deck, wc = self:basePosition(i), self:platform(i), self.cfg.Wing
+	return { minX = deck.minX - wc.Width, maxX = deck.minX, minZ = p.z + wc.MinZ, maxZ = deck.maxZ, height = deck.height }
+end
+
+-- Звенья забора вокруг настила (прямоугольники на песке снаружи, без пересечений): сзади, слева, справа и спереди по обе стороны от прохода.
+function Layout:fence(i: number)
+	local d, w, fc = self:platform(i), self:wing(i), self.cfg.Fence
+	local x0, x1, z0, z1, t, g = w.minX, d.maxX, d.minZ, d.maxZ, fc.Thick, fc.Gate / 2
+	local mid = (x0 + x1) / 2
+	return {
+		{ minX = x0 - t, maxX = x1 + t, minZ = z0 - t, maxZ = z0 },
+		{ minX = x0 - t, maxX = x0, minZ = z0, maxZ = z1 },
+		{ minX = x1, maxX = x1 + t, minZ = z0, maxZ = z1 },
+		{ minX = x0 - t, maxX = mid - g, minZ = z1, maxZ = z1 + t },
+		{ minX = mid + g, maxX = x1 + t, minZ = z1, maxZ = z1 + t },
+	}
+end
+
+-- Где висит табличка игрока: над серединой настила базы (с крылом), по глубине посередине, на Sign.Height над настилом.
+function Layout:signPosition(i: number)
+	local d, w = self:platform(i), self:wing(i)
+	return { x = (w.minX + d.maxX) / 2, y = d.height + self.cfg.Sign.Height, z = (d.minZ + d.maxZ) / 2 }
+end
+
 function Layout:baseSlots()
 	return self.cfg.Slots
 end

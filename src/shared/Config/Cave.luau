@@ -11,7 +11,7 @@ return {
 	-- Сухой песок (Dry студов под сушей), прибой (Surf: пологий спуск на Drop), мелководье (SlopeLength до Top[2]), полка 1 до Plateau1End,
 	-- затем плавный уход на глубину длиной DropLength до Top[3]; полка 2 до ZEnd. Камера 3 лежит под полкой 2 (от Plateau1End + DropLength).
 	-- Dune: рябь песка в две октавы (мелкая Amp/Wave и крупная Amp2/Wave2 против ступенек далёкого LOD террейна): скрывает регулярные полосы воксельной сетки и делает песок живым.
-	Level1 = { Dune = { Amp = 0.7, Wave = 36, Amp2 = 1.2, Wave2 = 90 }, Dry = 30, Surf = { Length = 40, Drop = 4 }, SlopeLength = 300, Plateau1End = 450, DropLength = 60, ZEnd = 700 },
+	Level1 = { Dune = { Amp = 0.7, Wave = 36, Amp2 = 1.2, Wave2 = 90 }, Dry = 30, Surf = { Length = 40, Drop = 4 }, SlopeLength = 1200, Plateau1End = 1500, DropLength = 240, ZEnd = 1990 },
 	-- Расщелины в плите полки 2: по z [z0, z1], по x [-half, half] (по краям остаётся скала).
-	Crevices = { { z0 = 620, z1 = 644, half = 60 } },
+	Crevices = { { z0 = 1850, z1 = 1874, half = 60 } },
 }

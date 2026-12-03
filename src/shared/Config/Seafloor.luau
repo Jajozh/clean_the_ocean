@@ -8,11 +8,11 @@ return {
 	CreviceGap = 8, -- запрет декора вокруг расщелины
 	-- kind: count; depth = { от, до }; size = { мин, макс } (для келпа высота); region: "slope" (до конца камеры) или "chamber" (дно камеры 3).
 	Kinds = {
-		seagrass = { count = 500, depth = { 12, 68 }, size = { 2, 4.8 }, blades = 4 },
-		rock = { count = 160, depth = { 6, 140 }, size = { 1.6, 7 } },
-		pebble = { count = 320, depth = { 2, 140 }, size = { 0.5, 1.3 } },
-		kelp = { count = 90, depth = { 50, 140 }, size = { 14, 34 } },
-		coral = { count = 70, depth = { 8, 62 }, size = { 1.2, 2.8 } },
+		seagrass = { count = 450, depth = { 12, 68 }, size = { 2, 4.8 }, blades = 4 },
+		rock = { count = 200, depth = { 6, 140 }, size = { 1.6, 7 } },
+		pebble = { count = 340, depth = { 2, 140 }, size = { 0.5, 1.3 } },
+		kelp = { count = 110, depth = { 50, 140 }, size = { 14, 34 } },
+		coral = { count = 85, depth = { 8, 62 }, size = { 1.2, 2.8 } },
 		deepRock = { count = 50, depth = { 0, 0 }, size = { 2, 8 }, region = "chamber" }, -- дно камеры 3
 	},
 }

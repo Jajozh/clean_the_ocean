@@ -18,13 +18,15 @@ local DEEP_Y = if seabed ~= nil then -(2 + Sea.Bottom) else nil
 local DEEP_FLOOR = 20 -- толщина песка под глубокой водой
 
 local GROUND_Y = 2 -- верх песка (суша плоская); Layout считает от y = 0, всё остальное стоит на этой высоте
-local SLOT_HEIGHT = 1 -- центр слота на уровне песка, верх на 0.5 выше
+local SLOT_HEIGHT = 1 -- слот лежит низом на песке
 local SEABED_THICKNESS = 8
 local WATER_TOP_Y = -2
 local WALL_TOP_Y = 60
 local WALL_THICKNESS = 4
 local WATER_STRIP = 150 -- ширина полосы заливки воды по Z
-local BARRIER_HEIGHT = 40 -- стены по суше
+local ROCK_CAP = 1.8 -- толщина зелёной шапки на уступах гор
+local ROCK_SHADES = { Color3.fromRGB(168, 84, 30), Color3.fromRGB(150, 72, 26) }
+local BARRIER_HEIGHT = 80 -- стены по суше: выше самой высокой горы (2 + 9 * 7 = 65)
 
 -- Цвета из Config.IslandStyle.colors (модуль может отсутствовать); иначе значения по умолчанию.
 local okStyle, StyleCfg = pcall(function()
@@ -42,19 +44,18 @@ local function styleColor(key: string, r: number, g: number, b: number): Color3
 end
 
 local SAND_COLOR = styleColor("sand", 240, 170, 70)
-local FLOOR_COLOR = Color3.fromRGB(124, 92, 70)
 local BARRIER_DEBUG_COLOR = Color3.fromRGB(255, 40, 40)
 local POST_COLOR = Color3.fromRGB(150, 110, 70)
 local COUNTER_COLOR = Color3.fromRGB(235, 225, 200)
+local PLATFORM_COLOR = Color3.fromRGB(176, 124, 74)
+local FENCE_COLOR = Color3.fromRGB(245, 240, 225)
 local PLATE_COLOR = Color3.fromRGB(170, 170, 170)
 local ROOF_COLOR = Color3.fromRGB(245, 245, 245)
 local STRIPE_RED = Color3.fromRGB(210, 50, 50)
 local STRIPE_GREEN = Color3.fromRGB(60, 180, 80)
 
 local GRASS_COLOR = styleColor("grass", 140, 200, 40)
-local DIRT_COLOR = styleColor("dirt", 120, 80, 50)
 local WATER_COLOR = styleColor("water", 30, 190, 225)
-local PATCH_COLOR = styleColor("sandDark", 205, 150, 95)
 
 -- Верх суши в мировой точке: Shape:groundY по клетке, если контракт v4 его даёт, иначе плоский GROUND_Y.
 local function groundAt(x: number, z: number): number
@@ -70,12 +71,14 @@ local SLOT_COLORS = {
 	Showcase = Color3.fromRGB(150, 210, 255),
 	ShowcaseButton = Color3.fromRGB(40, 90, 220),
 	Recycler = Color3.fromRGB(210, 50, 50),
+	Polisher = Color3.fromRGB(230, 170, 40),
 }
 
 local SLOT_LABELS = {
 	Showcase = "Витрина",
 	ShowcaseButton = "Кнопка",
 	Recycler = "Переработка мусора",
+	Polisher = "Полировка",
 }
 
 local BUILDING_LABELS = { Shop = "Магазин", Upgrades = "Апгрейды" }
@@ -194,15 +197,22 @@ local function buildBases(island: Folder)
 		model:SetAttribute("BaseIndex", i)
 		local rot = CFrame.Angles(0, Layout:baseYaw(i), 0)
 
-		local bp = Layout:basePosition(i)
-		local floorTop = groundAt(bp.x, bp.z) + 0.2
-		makePart(
-			"Floor",
-			Vector3.new(Config.Base.Width, 1, Config.Base.Depth),
-			CFrame.new(bp.x, floorTop - 0.5, bp.z) * rot,
-			FLOOR_COLOR,
-			model
-		)
+		local deck = Layout:platform(i)
+		for name, r in { Platform = deck, PlatformWing = Layout:wing(i) } do
+			local cx, cz = (r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2
+			local board = makePart(name, Vector3.new(r.maxX - r.minX, r.height, r.maxZ - r.minZ), CFrame.new(cx, groundAt(cx, cz) + r.height / 2, cz), PLATFORM_COLOR, model)
+			board.TopSurface = Enum.SurfaceType.Studs -- лего-шипы, как у подиумов
+		end
+
+		local fence = Instance.new("Folder")
+		fence.Name = "Fence"
+		fence.Parent = model
+		for k, r in Layout:fence(i) do
+			local cx, cz = (r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2
+			local h = Config.Fence.Height
+			local wall = makePart("Fence" .. k, Vector3.new(r.maxX - r.minX, h, r.maxZ - r.minZ), CFrame.new(cx, groundAt(cx, cz) + h / 2, cz), FENCE_COLOR, fence)
+			wall.TopSurface = Enum.SurfaceType.Studs
+		end
 
 		local counters = {}
 		for _, slot in slots do
@@ -210,7 +220,7 @@ local function buildBases(island: Folder)
 			local part = makePart(
 				slot.name,
 				Vector3.new(slot.sizeX, SLOT_HEIGHT, slot.sizeZ),
-				CFrame.new(wp.x, wp.y + groundAt(wp.x, wp.z), wp.z) * rot,
+				CFrame.new(wp.x, wp.y + groundAt(wp.x, wp.z) + deck.height + SLOT_HEIGHT / 2, wp.z) * rot, -- на платформе базы
 				SLOT_COLORS[slot.slotType],
 				model
 			)
@@ -304,8 +314,9 @@ local function buildSpawns(island: Folder)
 		spawn.Duration = 0 -- без защитного пузыря (ForceField) после спавна
 		spawn.Anchored = true
 		spawn.TopSurface = Enum.SurfaceType.Smooth
-		spawn.Material = Enum.Material.Plastic
-		spawn.Color = Color3.fromRGB(255, 255, 255)
+		-- Точка появления невидима и не мешает ходить: на пляже никаких плит.
+		spawn.Transparency = 1
+		spawn.CanCollide, spawn.CanQuery, spawn.CanTouch = false, false, false
 		spawn.Parent = spawns
 		for _, child in spawn:GetChildren() do
 			if child:IsA("Decal") then
@@ -315,27 +326,24 @@ local function buildSpawns(island: Folder)
 	end
 end
 
-local LAND_BODY = 3 -- толщина коричневого тела под крышкой 1 стад: всего 4 студа
+local BODY_BOTTOM = -10 -- низ коричневого тела суши: ниже дна у берега (Config/Ocean.Profile), горы уходят в воду без щели
 
 local function buildLand(island: Folder)
 	local land = folder("Land", island)
 	local cell = Config.Cell
-	local runs = Shape:runs()
+	local runs = Shape:cliffRuns() -- только горы: ровная суша это песок террейна (OceanBuilder.beach)
 	for _, r in runs do
-		local top = r.y or GROUND_Y -- старые runs без y: плоская суша
-		local grass = r.kind == "grass" -- нет kind: песок
-		local w, z = (r.cx1 - r.cx0 + 1) * cell, (r.cz + 0.5) * cell
+		local top, w, z = r.y, (r.cx1 - r.cx0 + 1) * cell, (r.cz + 0.5) * cell
 		local x = (r.cx0 + r.cx1 + 1) / 2 * cell
-		-- Тело: коричневый борт LAND_BODY студов под крышкой (остров тонкий, не уходит в глубину).
-		local h = LAND_BODY
-		local body = makePart("Dirt", Vector3.new(w, h, cell), CFrame.new(x, top - 1 - h / 2, z), DIRT_COLOR, land)
-		body.Material = Enum.Material.Plastic
-		skin(body, "dirt")
-		-- Крышка 1 стад: песок/трава.
-		local part = makePart(if grass then "Grass" else "Sand", Vector3.new(w, 1, cell), CFrame.new(x, top - 0.5, z), if grass then GRASS_COLOR else SAND_COLOR, land)
-		part.Material = if grass then Enum.Material.Grass else Enum.Material.Sand
-		skin(part, if grass then "grass" else "sand")
-		part.TopSurface = Enum.SurfaceType.Studs
+		-- Тело: коричневый борт от BODY_BOTTOM до зелёной шапки, горы уходят в воду.
+		local h = top - ROCK_CAP - BODY_BOTTOM
+		local shade = ROCK_SHADES[(math.floor(x / 12) + top // 7) % 2 + 1] -- два оттенка по столбам, чтобы уступы не сливались
+		local body = makePart("Dirt", Vector3.new(w, h, cell), CFrame.new(x, top - ROCK_CAP - h / 2, z), shade, land)
+		body.Material = Enum.Material.SmoothPlastic -- без текстуры: в тени она уходила в лиловый
+		local grass = makePart("Grass", Vector3.new(w, ROCK_CAP, cell), CFrame.new(x, top - ROCK_CAP / 2, z), GRASS_COLOR, land)
+		grass.Material = Enum.Material.Grass
+		skin(grass, "grass")
+		grass.TopSurface = Enum.SurfaceType.Studs
 	end
 	return #runs
 end
@@ -344,66 +352,6 @@ local function decor(part: Part)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-end
-
--- 6..8 плит тёмного песка: плита целиком на песке (4 угла по Shape:kind), вне баз и хаба. Детерминированно по индексу.
-local function buildSandPatches(island: Folder): number
-	local f = folder("SandPatches", island)
-	local cell = Config.Cell
-	local sand = {}
-	for _, r in Shape:runs() or {} do
-		if r.kind == nil or r.kind == "sand" then
-			table.insert(sand, r)
-		end
-	end
-	if #sand == 0 then
-		return 0
-	end
-	local function isSand(x: number, z: number): boolean
-		local k = (Shape :: any).kind
-		if k == nil then
-			return true
-		end
-		return k(Shape, math.floor(x / cell), math.floor(z / cell)) == "sand"
-	end
-	-- Занятые прямоугольники: хаб и круги баз (полудиагональ с запасом на поворот).
-	local rects = {}
-	for _, b in Layout:hubBuildings() do
-		table.insert(rects, { x0 = b.x - b.sizeX / 2 - 2, x1 = b.x + b.sizeX / 2 + 2, z0 = b.z - b.sizeZ / 2 - 2, z1 = b.z + b.sizeZ / 2 + 2 })
-	end
-	local br = math.sqrt(Config.Base.Width ^ 2 + Config.Base.Depth ^ 2) / 2 + 2
-	for i = 1, Config.MaxPlayers do
-		local bp = Layout:basePosition(i)
-		table.insert(rects, { x0 = bp.x - br, x1 = bp.x + br, z0 = bp.z - br, z1 = bp.z + br })
-	end
-	local function free(x: number, z: number, hx: number, hz: number): boolean
-		for _, r in rects do
-			if x + hx > r.x0 and x - hx < r.x1 and z + hz > r.z0 and z - hz < r.z1 then
-				return false
-			end
-		end
-		return isSand(x - hx, z - hz) and isSand(x + hx, z - hz) and isSand(x - hx, z + hz) and isSand(x + hx, z + hz)
-	end
-	local placed = 0
-	for attempt = 1, 60 do
-		if placed >= 7 then
-			break
-		end
-		local h1, h2, h3, h4 = (attempt * 2654435761) % 1000, (attempt * 40503) % 1000, (attempt * 7919) % 7, (attempt * 104729) % 7
-		local r = sand[h1 % #sand + 1]
-		local x = (r.cx0 + (r.cx1 - r.cx0 + 1) * (h2 / 1000)) * cell
-		local z = (r.cz + 0.5) * cell
-		local sx, sz = 6 + h3, 6 + h4 -- 6..12
-		if free(x, z, sx / 2, sz / 2) then
-			placed += 1
-			local top = (r.y or GROUND_Y) + 0.1
-			local p = makePart("SandPatch", Vector3.new(sx, 0.2, sz), CFrame.new(x, top, z), PATCH_COLOR, f)
-			p.Material = Enum.Material.Sand
-			skin(p, "sand")
-			decor(p)
-		end
-	end
-	return placed
 end
 
 local function applyWaterAndLight()
@@ -793,6 +741,37 @@ local function countParts(root: Instance): number
 	return n
 end
 
+-- Пересобрать только горы и стены (SandPatches из старых сборок удаляется); остров, базы, хаб и террейн остаются (полный build стирает террейн).
+local function rebuildLand(options: { showBarriers: boolean? }?)
+	local island = workspace:FindFirstChild("Island")
+	assert(island, "Island folder is missing: run build() first")
+	for _, name in { "Land", "SandPatches", "Barrier" } do
+		local old = island:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	applyMaterials()
+	local runs = buildLand(island)
+	buildBarrier(island, options ~= nil and options.showBarriers == true)
+	return { landRuns = runs, barriers = #island.Barrier:GetChildren(), parts = countParts(island) }
+end
+
+-- Пересобрать то, что стоит на суше: базы, хаб и спавны (после переноса баз или смены высоты суши).
+local function rebuildStructures()
+	local island = workspace:FindFirstChild("Island")
+	assert(island, "Island folder is missing: run build() first")
+	for _, name in { "Bases", "Hub", "Spawns" } do
+		local old = island:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	buildBases(island)
+	buildHub(island)
+	buildSpawns(island)
+end
+
 local function build(options: { showBarriers: boolean? }?)
 	local started = os.clock()
 	local showBarriers = options ~= nil and options.showBarriers == true
@@ -815,10 +794,10 @@ local function build(options: { showBarriers: boolean? }?)
 	buildBases(island)
 	buildHub(island)
 	buildSpawns(island)
-	buildSandPatches(island)
 	applyWaterAndLight()
 	buildBarrier(island, showBarriers)
 	island.Parent = workspace
+	require(Shared.OceanBuilder).beach(workspace.Terrain)
 
 	local ocean = buildOcean()
 	local pillarCount, slabCount, decorCount = 0, 0, 0
@@ -845,4 +824,4 @@ local function build(options: { showBarriers: boolean? }?)
 	}
 end
 
-return { build = build }
+return { build = build, rebuildLand = rebuildLand, rebuildStructures = rebuildStructures }

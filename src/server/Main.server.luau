@@ -1,0 +1,35 @@
+-- Запуск в два этапа: Init (remote и регистрация действий) → Start (подключение к миру, циклы).
+-- Одна точка входа; вся логика в сервисах, действия игроков разбирает Actions.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Actions = require(script.Parent.Actions)
+
+local remotes = Remotes.create()
+
+-- остров строится заранее в Edit-режиме и лежит в плейсе; если его нет, строим при запуске
+if not workspace:FindFirstChild("Island") then
+	require(ReplicatedStorage.Shared.IslandBuilder).build()
+end
+if not workspace:FindFirstChild("Seafloor") then
+	require(ReplicatedStorage.Shared.SeafloorBuilder).build()
+end
+
+-- Bases выдаёт игрокам базы (первым: остальные берут базу по BaseIndex), Trash создаёт состояние игроков и объявляет брошенные в машину мешки, Crate делает из них коробки, Showcase хранит находки
+local services = {
+	require(script.Parent.services.Bases),
+	require(script.Parent.services.Trash),
+	require(script.Parent.services.Crate),
+	require(script.Parent.services.Showcase),
+}
+for _, s in services do
+	if s.Init then
+		s.Init(remotes)
+	end
+end
+Actions.bind(remotes.Act)
+for _, s in services do
+	if s.Start then
+		s.Start()
+	end
+end

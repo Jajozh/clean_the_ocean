@@ -18,8 +18,8 @@ for i, l in layers do
 	p.Material = Enum.Material.SmoothPlastic
 	p.Color = Color3.new(0, 0, 0)
 	p.Transparency = l.transparency
-	p.Size = Vector3.new(cfg.Size, 0.05, cfg.Size)
-	p.Position = Vector3.new(cfg.CenterX, SURFACE_Y - l.depth, cfg.CenterZ)
+	p.Size = Vector3.new(cfg.X1 - cfg.X0, 0.05, cfg.Z1 - cfg.Z0)
+	p.Position = Vector3.new((cfg.X0 + cfg.X1) / 2, SURFACE_Y - l.depth, (cfg.Z0 + cfg.Z1) / 2)
 	p.Parent = folder
 	parts[i] = p
 end

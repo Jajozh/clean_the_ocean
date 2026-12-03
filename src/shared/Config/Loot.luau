@@ -31,12 +31,32 @@ return {
 			-- ручная постройка Studio: над полкой 3.
 			Area = { minX = -120, maxX = 120, minZ = 330, maxZ = 610 },
 		},
+		{
+			id = 5, -- кромка воды: от линии перед базами до начала дна уровня 1 (y от Loot.groundFn + Lift); добавлен в конец, чтобы id прежних зон не сдвинулись
+			Count = 250,
+			OnGround = true,
+			Lift = 0.6,
+			Depth = { min = 0, max = 0 },
+			Area = { minX = -120, maxX = 120, minZ = 52, maxZ = 90 }, -- minZ: линия начала мусора, севернее только пляж с базами
+		},
+		{
+			id = 6, -- уровень 1 целиком: дно от конца пляжа до полки 1 (z до обрыва), 10 000 штук на песке
+			Count = 10000,
+			OnGround = true,
+			Lift = 0.6,
+			Depth = { min = 0, max = 0 },
+			Area = { minX = -120, maxX = 120, minZ = 90, maxZ = 1240 },
+		},
 	},
+	-- Подгрузка по радиусу: клиент держит детали только в клетках вокруг игрока (Cell студов, Radius студов, не больше PerFrame созданий за кадр).
+	Stream = { Cell = 32, Radius = 100, PerFrame = 150 },
 	Types = {
-		{ id = "bottle", color = { 120, 190, 150 }, material = "Glass" },
-		{ id = "can", color = { 190, 190, 200 }, material = "Metal" },
-		{ id = "bag", color = { 230, 230, 235 }, material = "Foil" },
-		{ id = "shoe", color = { 140, 100, 70 }, material = "Fabric" },
-		{ id = "tire", color = { 60, 60, 65 }, material = "SmoothPlastic" },
+		-- weight: относительная частота типа (шин мало: они крупные). scale: студов на единицу исходной модели (в FBX размеры разных предметов не в одном масштабе: шина и бутылка почти одной высоты), подобран по реальным пропорциям: шина ≈ 8, бутылка ≈ 3, банка ≈ 2 студа. models: имена из Config/TrashModels (модель выбирается по id предмета).
+		{ id = "bottle", color = { 120, 190, 150 }, material = "Glass", weight = 3, scale = 0.031, models = { "Bottle_Beer_Brown", "Bottle_Beer_Green", "Bottle_Vodka", "Bottle_Voxel", "Bottle_Voxel_Green", "Bottle_Voxel_OrangeLabel", "Bottle_Voxel_RedLabel", "Bottle_Wine" } },
+		{ id = "can", color = { 190, 190, 200 }, material = "Metal", weight = 3, scale = 0.04, models = { "Can_Voxel_Meat_Blue", "Can_Voxel_Open_Blue_Rusty", "Can_Voxel_Open_Orange_Lid", "Can_Voxel_Open_Sardine_Red", "Can_Voxel_Open_Tuna_Green", "Can_Voxel_Open_Yellow_Torn", "Can_Voxel_Oval_Teal", "Can_Voxel_Peas_Green", "Can_Voxel_Rusty_Big", "Can_Voxel_Rusty_Orange", "Can_Voxel_Sardine_Blue", "Can_Voxel_Tall_Purple", "Can_Voxel_Tomato_Red", "Can_Voxel_Tuna_Blue", "Can_Voxel_Tuna_Yellow", "SodaCan_Voxel_Blue_Tall", "SodaCan_Voxel_Green_Short", "SodaCan_Voxel_Red" } },
+		{ id = "bag", color = { 230, 230, 235 }, material = "Foil", weight = 3, scale = 0.046, models = { "PlasticBag_Voxel_Black", "PlasticBag_Voxel_Blue", "PlasticBag_Voxel_Striped", "PlasticBag_Voxel_White", "PlasticBag_Voxel_Yellow", "ChipsBag_Voxel_Blue", "ChipsBag_Voxel_Red_Open", "ChipsBag_Voxel_Yellow", "MilkCarton_Voxel_Blue", "MilkCarton_Voxel_Brown", "MilkCarton_Voxel_Green_Open" } },
+		{ id = "shoe", color = { 140, 100, 70 }, material = "Fabric", weight = 2, scale = 0.048, models = { "Boot_Voxel_Black", "Boot_Voxel_Brown", "Boot_Voxel_Tan", "Boot_Voxel_Worn_Black_Holes", "Boot_Voxel_Worn_Brown_SoleOff", "Boot_Voxel_Worn_Tan_Slouched", "Sneaker_Voxel_Black", "Sneaker_Voxel_Blue", "Sneaker_Voxel_White", "Sneaker_Voxel_Worn_Black", "Sneaker_Voxel_Worn_Blue_Holes", "Sneaker_Voxel_Worn_White_SoleOff" } },
+		{ id = "tire", color = { 60, 60, 65 }, material = "SmoothPlastic", weight = 0.4, scale = 0.073, models = { "Tire_Voxel_Flat", "Tire_Voxel_Upright" } },
+		{ id = "food", color = { 200, 120, 60 }, material = "SmoothPlastic", weight = 3, scale = 0.035, models = { "AppleCore_Voxel", "BananaPeel_Voxel", "Carrot_Voxel_Bitten", "CornCob_Voxel_Bitten", "Cucumber_Voxel_Bitten", "OnionHalf_Voxel", "OrangeHalf_Voxel", "PearCore_Voxel", "Tomato_Voxel_Bitten", "Watermelon_Voxel_Bitten" } },
 	},
 }

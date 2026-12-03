@@ -1,4 +1,4 @@
--- Контракт острова v8: только пляж по картинке (песок + плоская трава), рваная южная кромка, без гор/пальм/обрывов.
+-- Контракт острова: пляж с рваной южной кромкой, на севере трава и ярусы скал (tools/gen_island.py), старые модули Cliff и Config.Cliff удалены.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local map = require("../src/shared/Config/IslandMap")
@@ -15,14 +15,14 @@ local function cellOf(v: number)
 	return math.floor(v / C)
 end
 
-test("v8: map has only water, sand and flat grass, no palms or heights", function()
+test("v8: map has only water, sand, low grass and cliff tiers, no palms", function()
 	for j, r in map.rows do
-		assert(string.find(r, "^[~Sg]+$"), "bad character in row " .. j)
+		assert(string.find(r, "^[~Sg1-9]+$"), "bad character in row " .. j)
 	end
 	assert(map.palms == nil, "palms must be gone")
 end)
 
-test("v8: cliffs, palms and the Cliff module are removed", function()
+test("v8: the old Cliff module and config stay deleted (tiers live in the map)", function()
 	assert((cfg :: any).Cliff == nil, "Config.Cliff must be gone")
 	assert(cfg.Decor.Palms == nil, "Decor.Palms must be gone")
 	local ok = pcall(require, "../src/shared/Cliff")
@@ -91,14 +91,14 @@ test("v8: barrier never walls bay water inside the swim width, playable land sta
 	assert(not wall[cellOf(0) .. "," .. (cellOf(swim.minZ) - 1)] or not shape:isLand(0, cellOf(swim.minZ) - 1), "beach centre walled")
 end)
 
-test("v8: island is cropped to the bases: 16..32 studs of land beyond the outer base corners on each side", function()
+test("v8: the island reaches 16..100 studs beyond the outer base corners on each side (ragged coast)", function()
 	local b = shape:bounds()
 	local half = 0
 	for i = 1, cfg.MaxPlayers do
 		half = math.max(half, math.abs(layout:basePosition(i).x) + cfg.Base.Width / 2)
 	end
-	assert(b.minX <= -(half + 16) and b.minX >= -(half + 32), "west edge " .. b.minX .. " for half " .. half)
-	assert(b.maxX >= half + 16 and b.maxX <= half + 32, "east edge " .. b.maxX .. " for half " .. half)
+	assert(b.minX <= -(half + 16) and b.minX >= -(half + 100), "west edge " .. b.minX .. " for half " .. half)
+	assert(b.maxX >= half + 16 and b.maxX <= half + 70, "east edge " .. b.maxX .. " for half " .. half)
 end)
 
 test("v8: shore is pulled ~30 studs south: the southernmost land is at z >= 64 and the shore has >= 8 different rows", function()

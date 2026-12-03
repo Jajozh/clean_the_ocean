@@ -1,14 +1,10 @@
--- Подводный мир на дне: валуны, галька, морская трава, келп, кораллы. Все детали создаются сразу (статичные, без коллизий).
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+-- Подводный мир на дне: валуны, галька, морская трава, келп, кораллы (расклад Seafloor.luau). Статичные детали без коллизий, требует Roblox API.
+-- Лежит в плейсе (строится в Edit, как остров); если папки Workspace.Seafloor нет, её строит сервер при запуске.
+local Seafloor = require("./Seafloor")
+local caveCfg = require("./Config/Cave")
+local cfg = require("./Config/Seafloor")
 
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Seafloor = require(Shared.Seafloor)
-local caveCfg = require(Shared.Config.Cave)
-local cfg = require(Shared.Config.Seafloor)
-
-local folder = workspace:FindFirstChild("Seafloor") or Instance.new("Folder")
-folder.Name = "Seafloor"
-folder:ClearAllChildren()
+local folder: Folder
 
 local function part(shape: Enum.PartType, material: Enum.Material, color: Color3, size: Vector3, cf: CFrame): Part
 	local p = Instance.new("Part")
@@ -63,13 +59,27 @@ function build.pebble(it)
 	part(Enum.PartType.Ball, Enum.Material.Slate, pick(GREYS, it.rot / 6.3), Vector3.new(it.size, it.size * 0.6, it.size * 0.8), CFrame.new(it.x, it.y, it.z) * CFrame.Angles(0, it.rot, 0))
 end
 
-for _, it in Seafloor.generate(caveCfg, cfg) do
-	if it.kind == "rock" then
-		build.rock(it, Enum.Material.Slate)
-	elseif it.kind == "deepRock" then
-		build.rock(it, Enum.Material.Basalt)
-	else
-		build[it.kind](it)
+local M = {}
+
+-- Строит Workspace.Seafloor заново (старое заменяет). Возвращает число деталей.
+function M.build(): number
+	local old = workspace:FindFirstChild("Seafloor")
+	if old then
+		old:Destroy()
 	end
+	folder = Instance.new("Folder")
+	folder.Name = "Seafloor"
+	for _, it in Seafloor.generate(caveCfg, cfg) do
+		if it.kind == "rock" then
+			build.rock(it, Enum.Material.Slate)
+		elseif it.kind == "deepRock" then
+			build.rock(it, Enum.Material.Basalt)
+		else
+			build[it.kind](it)
+		end
+	end
+	folder.Parent = workspace
+	return #folder:GetChildren()
 end
-folder.Parent = workspace
+
+return M

@@ -3,3 +3,5 @@
 *.rbxl
 *.rbxlx
 tools/out/
+sourcemap.json
+*.blend1

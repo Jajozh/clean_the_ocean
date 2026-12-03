@@ -10,27 +10,36 @@ for k = 1, 8 do
 	table.insert(slots, { name = "Showcase" .. k, slotType = "Showcase", x = 14 * side, z = z, sizeX = 5, sizeZ = 5 })
 	table.insert(slots, { name = "Button" .. k, slotType = "ShowcaseButton", x = 8 * side, z = z, sizeX = 3, sizeZ = 3 })
 end
-table.insert(slots, { name = "Recycler", slotType = "Recycler", x = -13, z = 16, sizeX = 10, sizeZ = 6 })
+-- Слот машины переработки стоит на крыле платформы слева (место выбрано вручную в Studio).
+table.insert(slots, { name = "Recycler", slotType = "Recycler", x = -25.5, z = 15, sizeX = 10, sizeZ = 6 }) -- на крыле слева, длинной стороной вдоль z, лицом в базу
+table.insert(slots, { name = "Polisher", slotType = "Polisher", x = -28, z = -5, sizeX = 8, sizeZ = 6 }) -- на левом крыле в ряд с ресайклером, дальше от воды, у внешнего края настила
 
 return {
 	MaxPlayers = 4,
 	Cell = 4, -- размер клетки суши, студы
 	Seed = 7, -- от него зависит шум края, обрывы, пальмы
-	Hub = { x = 0, z = -28 },
+	Hub = { x = 0, z = 9 }, -- центр острова по x и середина настилов по z (от переднего края до заднего)
 	-- Здания хаба: смещение от центра хаба, смотрят на юг (+Z).
 	HubBuildings = {
-		{ id = "Shop", x = -12, z = 0, sizeX = 16, sizeZ = 12 },
-		{ id = "Upgrades", x = 12, z = 0, sizeX = 16, sizeZ = 12 },
+		{ id = "Shop", x = -9, z = 0, sizeX = 12, sizeZ = 12 },
+		{ id = "Upgrades", x = 9, z = 0, sizeX = 12, sizeZ = 12 },
 	},
 	-- Базы строго в ряд (одна линия z, без поворота, лицом к югу +Z).
-	Row = { Z = -20, X = { -90, -42, 42, 90 } },
+	Row = { Z = 4, X = { -100, -44, 59, 115 } }, -- центры основных настилов; с крыльями слева соседи расходятся на 5 студов, в середине проём 52 под хаб, края ряда на x = ±133
 	Base = { Width = 36, Depth = 40 },
-	SpawnOffset = 6, -- спавн по центру базы на столько студов перед её передним краем
+	-- Платформа базы: ширина Base.Width, по z от -Back до Front от центра базы (спереди выступает под машину переработки).
+	Platform = { Height = 1, Back = 18, Front = 28 },
+	-- Крыло платформы под машиной переработки: на Width левее основного настила, от z = MinZ (от центра базы) до переднего края.
+	Wing = { Width = 15, MinZ = -18 }, -- MinZ = -Platform.Back: крыло по глубине как основной настил, настил без выреза в углу
+	-- Забор по периметру настила снаружи (на песке); спереди проход шириной Gate по центру забора (вместе с крылом).
+	Sign = { Height = 17 }, -- табличка с игроком (аватар и ник) над базой: высота над настилом, студы, выше машин
+	Fence = { Height = 3, Thick = 1, Gate = 20 },
+	SpawnOffset = 12, -- спавн по центру базы на столько студов перед её передним краем
 	MaxWalkToWater = 64, -- от спавна по направлению «перед» до плавательной зоны не дальше
 	-- Остров по карте IslandMap. CenterZ задаёт центр океана, Thickness толщина до дна.
 	Island = { CenterZ = -68, Thickness = 228 },
 	-- Песок под базы и хаб: гарантированный прямоугольник sandRect карты (z до самой северной точки кромки); совпадает с IslandMap.sandRect (проверяет тест).
-	Sand = { MinZ = -52, MinX = -136, MaxX = 136 },
+	Sand = { MinZ = -52, MinX = -140, MaxX = 140 },
 	-- Вода южнее острова; NorthZ = IslandMap.swimNorthZ (южный край самой южной суши при |x| <= HalfWidth). Границы кратны Cell.
 	Swim = { HalfWidth = 136, NorthZ = 68, Length = 264 },
 	-- Пляж морского дна (Seabed): скат дна от кромки суши, Drop вниз на Length студов. Суша сама плоская.

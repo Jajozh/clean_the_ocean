@@ -4,7 +4,7 @@ local VM = require("../src/shared/ViewmodelModel")
 
 local test = harness.test
 
-test("viewmodel: parts are Net, ArmLeft, ArmRight in front of and below the camera", function()
+test("viewmodel: parts are ArmLeft and ArmRight in front of and below the camera; the bag sits between them", function()
 	local byName = {}
 	for _, p in VM.parts() do
 		byName[p.name] = p
@@ -12,7 +12,9 @@ test("viewmodel: parts are Net, ArmLeft, ArmRight in front of and below the came
 		assert(p.offset.y < 0, p.name .. " is not below the eye line")
 		assert(#p.size == 3 and #p.color == 3)
 	end
-	assert(byName.Net and byName.ArmLeft and byName.ArmRight)
+	assert(byName.ArmLeft and byName.ArmRight and not byName.Net, "the bag comes from BagView, not a placeholder part")
+	local b = VM.BagOffset
+	assert(b.z < 0 and b.y < 0 and byName.ArmLeft.offset.x < b.x and b.x < byName.ArmRight.offset.x, "bag is not between the arms")
 	assert(byName.ArmLeft.offset.x < 0 and byName.ArmRight.offset.x > 0, "arms are on the wrong sides")
 	assert(byName.ArmLeft.color[3] > byName.ArmLeft.color[1], "sleeves are not blue")
 end)

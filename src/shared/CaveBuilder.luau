@@ -4,6 +4,7 @@ local Cave = require("./Cave")
 local cfg = require("./Config/Cave")
 
 local CELL, CHUNK, SUB = 4, 8, 4 -- SUB: подвыборок по z внутри вокселя (площадь, а не одна точка: иначе склон идёт волнами)
+local RENDER_SHIFT = CELL / 2 -- замер raycast: Terrain рисует поверхность на полвокселя выше записанной, поэтому профиль берём на RENDER_SHIFT выше
 local MATERIAL = { Sand = Enum.Material.Sand, Rock = Enum.Material.Slate, Basalt = Enum.Material.Basalt }
 
 return function(terrain: Terrain, water: boolean?)
@@ -30,7 +31,7 @@ return function(terrain: Terrain, water: boolean?)
 				for yi = 1, ny do
 					local cellY, sum, mat = y0 + (yi - 1) * CELL, 0, nil
 					for k = 1, SUB do
-						local occ, m = Cave.occupancy(subs[k], cellY, CELL)
+						local occ, m = Cave.occupancy(subs[k], cellY + RENDER_SHIFT, CELL)
 						sum += occ
 						mat = mat or m
 					end

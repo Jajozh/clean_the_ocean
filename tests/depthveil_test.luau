@@ -51,4 +51,11 @@ test("veil: plates do not react to the flashlight (no brightened slab around the
 	assert((DepthVeil :: any).visibleLayers == nil)
 end)
 
+test("veil: plates cover only the southern collection zone, never the ocean around the island", function()
+	local v, ocean = cfg.Veil, require("../src/shared/Config/Ocean").Skip
+	assert(v.X0 >= ocean.x0 and v.X1 <= ocean.x1, "veil sticks out sideways: " .. v.X0 .. ".." .. v.X1)
+	assert(v.Z0 >= ocean.z0 - 8 and v.Z1 <= ocean.z1, "veil sticks out along z: " .. v.Z0 .. ".." .. v.Z1)
+	assert(v.X1 > v.X0 and v.Z1 > v.Z0)
+end)
+
 return true

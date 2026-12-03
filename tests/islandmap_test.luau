@@ -1,4 +1,4 @@
--- Контракт карты острова v8 (Config/IslandMap, трассировка картинки) и палитры IslandStyle.
+-- Контракт карты острова (Config/IslandMap, генератор tools/gen_island.py) и палитры IslandStyle.
 local harness = require("./harness")
 local cfg = require("../src/shared/Config/Island")
 local map = require("../src/shared/Config/IslandMap")
@@ -24,7 +24,7 @@ test("map: rows are equal length with allowed characters only", function()
 	assert(map.cell == cfg.Cell and C == 4)
 	for j, r in rows do
 		assert(#r == W, "row " .. j .. " length " .. #r)
-		assert(string.find(r, "^[~Sg]+$"), "bad character in row " .. j)
+		assert(string.find(r, "^[~Sg1-9]+$"), "bad character in row " .. j)
 	end
 end)
 
@@ -96,8 +96,100 @@ test("map: sand is one connected area >= 240 wide and >= 80 deep, sandRect is al
 	assert(cfg.Sand.MinZ == r.z0 and cfg.Sand.MinX == r.x0 and cfg.Sand.MaxX == r.x1 and cfg.Decor.WallZ == r.z0, "cfg.Sand differs from sandRect")
 end)
 
-test("map: no palms, no heights, no stray fields", function()
+test("map: no stray fields (palms and props live in Config/Scenery, not in the map)", function()
 	assert(map.palms == nil)
+end)
+
+test("map: the outline is natural: ragged east and west edges, water on the north, west and east borders", function()
+	assert(string.find(rows[1], "^~+$"), "first row must be water")
+	local lefts, rights = {}, {}
+	local nl, nr = 0, 0
+	for j = 1, H do
+		local l, r = string.find(rows[j], "[^~]"), nil
+		for i = W, 1, -1 do
+			if at(i, j) ~= "~" then
+				r = i
+				break
+			end
+		end
+		assert(not l or l > 1, "land touches the west border in row " .. j)
+		assert(not r or r < W, "land touches the east border in row " .. j)
+		if l and not lefts[l] then
+			lefts[l], nl = true, nl + 1
+		end
+		if r and not rights[r] then
+			rights[r], nr = true, nr + 1
+		end
+	end
+	assert(nl >= 12 and nr >= 12, ("outline is too straight: %d west and %d east edge columns"):format(nl, nr))
+end)
+
+-- Уровень горы в мировой точке: 0 на ровном (песок, трава), nil на воде.
+local function level(x: number, z: number): number?
+	local ch = at((x - map.originX) // C + 1, (z - map.originZ) // C + 1)
+	if ch == "~" then
+		return nil
+	end
+	return tonumber(ch) or 0
+end
+
+local function peak(x0: number, x1: number, z0: number, z1: number)
+	local best = 0
+	for z = z0, z1, C do
+		for x = x0, x1, C do
+			best = math.max(best, level(x, z) or 0)
+		end
+	end
+	return best
+end
+
+test("map: mountains start right behind the sand and rise to a tall back wall", function()
+	for _, x in { -112, -64, 0, 64, 112 } do
+		assert(peak(x, x, -64, -56) >= 1, "gap behind the sand at x " .. x)
+	end
+	assert(peak(-60, 60, -136, -80) >= 8, "back peak " .. peak(-60, 60, -136, -80))
+end)
+
+test("map: arms run down both sides of the front, lower at the tips", function()
+	for _, side in { -1, 1 } do
+		local function arm(z0, z1)
+			return peak(if side < 0 then -192 else 144, if side < 0 then -148 else 188, z0, z1)
+		end
+		assert(arm(-96, -52) >= 6, "back corner " .. arm(-96, -52))
+		assert(arm(-36, -8) >= 3, "arm beside the bases " .. arm(-36, -8))
+		assert(arm(12, 28) >= 1 and arm(12, 28) < arm(-96, -52), "arm tip " .. arm(12, 28))
+		for z = -48, 20, 4 do
+			assert(peak(if side < 0 then -176 else 148, if side < 0 then -152 else 172, z, z) >= 1, ("hole in the arm at z %d side %d"):format(z, side))
+		end
+	end
+end)
+
+test("map: the front is flat: no mountain between the arms", function()
+	for z = cfg.Decor.WallZ, cfg.Swim.NorthZ - C, C do
+		for x = -140, 136, C do
+			assert((level(x, z) or 0) == 0, ("mountain in the bay at %d,%d"):format(x, z))
+		end
+	end
+end)
+
+test("map: compact island: at most 96 studs of land behind the sand", function()
+	for j = 1, H do
+		if map.originZ + j * C <= cfg.Decor.WallZ - 96 then
+			assert(string.find(rows[j], "^~+$"), "land too far north in row " .. j)
+		end
+	end
+end)
+
+test("map: every mountain step up from the flat front is a cliff the barrier covers, 9 levels are used", function()
+	local used = {}
+	for _, r in rows do
+		for ch in string.gmatch(r, "[1-9]") do
+			used[ch] = true
+		end
+	end
+	for n = 1, 9 do
+		assert(used[tostring(n)], "level " .. n .. " unused")
+	end
 end)
 
 test("style: colors are 0..255 triples, textures table exists", function()

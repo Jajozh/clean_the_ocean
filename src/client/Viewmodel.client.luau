@@ -1,11 +1,13 @@
--- Руки с сеткой перед камерой показываются только в первом лице (камера у головы) и под водой. Вид переключает CameraToggle.client.
+-- Руки и мешок (по наполнению) перед камерой показываются в первом лице (камера у головы). Вид переключает CameraToggle.client.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local VM = require(Shared.ViewmodelModel)
-local SURFACE_Y = require(Shared.Config.Loot).SurfaceY
+local BagVisual = require(Shared.BagVisual)
+local BagView = require(script.Parent:WaitForChild("BagView"))
+local defaultSize = require(Shared.Config.Loot).BagSize
 local player = Players.LocalPlayer
 
 local folder = Instance.new("Folder")
@@ -23,6 +25,27 @@ for _, p in VM.parts() do
 end
 
 local FIRST_PERSON_DIST = 2 -- камера ближе к голове = первое лицо
+local bagOffset = Vector3.new(VM.BagOffset.x, VM.BagOffset.y, VM.BagOffset.z)
+
+-- Мешок строится заново при смене вида: с каждым предметом в него добавляется мусор, на полном он завязывается.
+BagView.waitReady()
+local bagModel, bagState
+local function syncBag()
+	local count, size = player:GetAttribute("BagCount") or 0, player:GetAttribute("BagSize") or defaultSize
+	local st = BagVisual.stateFor(count, size)
+	local shown = BagVisual.shownItems(count, size, BagView.total)
+	local key = st .. shown
+	if key ~= bagState then
+		bagState = key
+		if bagModel then
+			bagModel:Destroy()
+		end
+		bagModel = BagView.build(st, true, shown)
+		if bagModel then
+			bagModel.Parent = folder
+		end
+	end
+end
 
 RunService.RenderStepped:Connect(function()
 	local cam = workspace.CurrentCamera
@@ -31,9 +54,8 @@ RunService.RenderStepped:Connect(function()
 		folder.Parent = nil
 		return
 	end
-	local underwater = SURFACE_Y - cam.CFrame.Position.Y > 0
 	local firstPerson = (cam.CFrame.Position - head.Position).Magnitude < FIRST_PERSON_DIST
-	if not (underwater and firstPerson) then
+	if not firstPerson then
 		folder.Parent = nil
 		return
 	end
@@ -44,5 +66,9 @@ RunService.RenderStepped:Connect(function()
 	local sway = Vector3.new(s.x, s.y, 0)
 	for _, b in built do
 		b.part.CFrame = cam.CFrame * CFrame.new(b.offset + sway)
+	end
+	syncBag()
+	if bagModel then
+		bagModel:PivotTo(cam.CFrame * CFrame.new(bagOffset + sway))
 	end
 end)

@@ -4,12 +4,20 @@ local islandCfg = require("../src/shared/Config/Island")
 local cfg = require("../src/shared/Config/Loot")
 local Layout = require("../src/shared/Layout")
 local Loot = require("../src/shared/Loot")
+local caveCfg = require("../src/shared/Config/Cave")
+local Cave = require("../src/shared/Cave")
+local Models = require("../src/shared/Config/TrashModels")
 
 local test = harness.test
 local swim = Layout.new(islandCfg):swim()
 
+local shape = require("../src/shared/IslandShape").new(islandCfg, Layout.new(islandCfg))
+local ground = Loot.groundFn(shape, islandCfg.Cell, function(x, z)
+	return Cave.sandTop(caveCfg, x, z)
+end)
+
 local function listFor(userId: number, epoch: number?)
-	return Loot.generate(cfg, swim, Loot.seedFor(userId, epoch or 1))
+	return Loot.generate(cfg, swim, Loot.seedFor(userId, epoch or 1), ground)
 end
 
 test("loot: same seed gives the same list (client and server agree)", function()
@@ -60,7 +68,7 @@ test("loot: total = sum of zone Counts, ids 1..N, known types, zone 1 first", fu
 	for i, item in list do
 		assert(item.id == i, "id is not the index at " .. i)
 		assert(types[item.type], "unknown type " .. tostring(item.type))
-		assert(item.zone == (if i <= 1500 then 1 elseif i <= 1900 then 3 elseif i <= 2600 then 2 else 4), "bad zone at " .. i)
+		assert(item.zone == (if i <= 1500 then 1 elseif i <= 1900 then 3 elseif i <= 2600 then 2 elseif i <= 3300 then 4 elseif i <= 3550 then 5 else 6), "bad zone at " .. i)
 	end
 end)
 
@@ -116,22 +124,22 @@ test("loot: zone 4 (water column above shelf 3)", function()
 	checkZone(4, { -120, 120, 330, 610 }, 140, 296)
 end)
 
-test("loot: zones are appended in order 1,3,2,4", function()
+test("loot: zones are appended in order 1,3,2,4,5,6", function()
 	local order = {}
 	for _, z in cfg.Zones do
 		table.insert(order, z.id)
 	end
-	assert(table.concat(order, ",") == "1,3,2,4", table.concat(order, ","))
+	assert(table.concat(order, ",") == "1,3,2,4,5,6", table.concat(order, ","))
 end)
 
--- Golden: значения seed(7,1) до добавления зон 2 и 4; зоны 1 и 3 не должны измениться.
+-- Golden: значения seed(7,1); позиции зон 1 и 3 не должны меняться (тип пересчитан при добавлении типа food).
 test("loot: zones 1 and 3 keep their golden items", function()
 	local golden = {
 		{ 1, 1, -23.273357385769486, -23.098741114139557, 100.40937958657742, "shoe" },
-		{ 2, 1, -37.050214498303831, -56.672643855214119, 235.07235367875546, "tire" },
-		{ 1500, 1, 75.920698982663453, -23.104216322302818, 138.43238571286201, "tire" },
+		{ 2, 1, -37.050214498303831, -56.672643855214119, 235.07235367875546, "food" },
+		{ 1500, 1, 75.920698982663453, -23.104216322302818, 138.43238571286201, "food" },
 		{ 1501, 3, -39.567024651914835, -304.89646097272635, 482.2783677559346, "bag" },
-		{ 1502, 3, 70.849282164126635, -303.14408540353179, 574.94193577207625, "tire" },
+		{ 1502, 3, 70.849282164126635, -303.14408540353179, 574.94193577207625, "food" },
 		{ 1900, 3, -15.529517512768507, -304.48918854445219, 448.59949376434088, "can" },
 	}
 	local list = listFor(7)
@@ -140,6 +148,35 @@ test("loot: zones 1 and 3 keep their golden items", function()
 		assert(it.zone == g[2] and it.type == g[6], "zone/type at " .. g[1])
 		assert(math.abs(it.x - g[3]) < 1e-9 and math.abs(it.y - g[4]) < 1e-9 and math.abs(it.z - g[5]) < 1e-9, "pos at " .. g[1])
 	end
+end)
+
+-- Линия, с которой начинается мусор: кромка воды перед базами (красная линия пользователя).
+local SHORE_Z = 52
+
+test("loot: nothing lies on the beach: all trash starts at the shore line", function()
+	for _, item in listFor(7) do
+		assert(item.z >= SHORE_Z, ("zone %d item on the beach at z %.1f"):format(item.zone, item.z))
+	end
+end)
+
+test("loot: shore zone 5 runs from the line to the level-1 seabed and lies on the ground, never buried under the beach", function()
+	local n, nearest, onLand = 0, math.huge, 0
+	for _, item in listFor(7) do
+		if item.zone == 5 then
+			n += 1
+			nearest = math.min(nearest, item.z)
+			assert(item.z <= 90 and math.abs(item.x) <= 120, "outside the shore strip")
+			assert(math.abs(item.y - (ground(item.x, item.z) + 0.6)) < 1e-9, "not on the ground")
+			local cx, cz = math.floor(item.x / islandCfg.Cell), math.floor(item.z / islandCfg.Cell)
+			if shape:isLand(cx, cz) then
+				onLand += 1
+				assert(item.y >= shape:groundY(cx, cz), "buried in the beach")
+			end
+		end
+	end
+	assert(n == 250, "count " .. n)
+	assert(nearest < SHORE_Z + 2, "gap after the line: first at " .. nearest)
+	assert(onLand > 0, "expected some trash on the sand tongues past the line")
 end)
 
 test("loot: items are spread over the zone, not clumped", function()
@@ -214,6 +251,145 @@ test("loot: every type has a material, at least 3 types are shiny so the flashli
 		end
 	end
 	assert(n >= 3, "shiny types: " .. n)
+end)
+
+test("models: every type lists existing models with a mesh, texture and positive size; one global scale keeps real proportions", function()
+	for _, tp in cfg.Types do
+		assert(#tp.models >= 1, "no models for " .. tp.id)
+		for _, name in tp.models do
+			local m = Models[name]
+			assert(m, "unknown model " .. name)
+			assert(m.mesh:match("^rbxassetid://%d+$") and m.tex:match("^rbxassetid://%d+$"), "bad ids " .. name)
+			assert(m.size[1] > 0 and m.size[2] > 0 and m.size[3] > 0, "size " .. name)
+		end
+	end
+end)
+
+test("loot: type frequencies follow weights, big tires are rare", function()
+	local counts, n, wsum = {}, 0, 0
+	for _, it in listFor(7) do
+		counts[it.type] = (counts[it.type] or 0) + 1
+		n += 1
+	end
+	for _, tp in cfg.Types do
+		wsum += tp.weight
+	end
+	for _, tp in cfg.Types do
+		local share = (counts[tp.id] or 0) / n
+		assert(math.abs(share - tp.weight / wsum) < 0.02, ("%s share %.3f"):format(tp.id, share))
+	end
+	assert((counts.tire or 0) / n < 0.06, "too many tires")
+end)
+
+test("models: per-type scale gives real proportions: tire > shoe > bottle > can, every model 1..9 studs long", function()
+	local function longest(name, tp)
+		return math.max(table.unpack(Models[name].size)) * tp.scale
+	end
+	local byId = {}
+	for _, tp in cfg.Types do
+		byId[tp.id] = tp
+		assert(type(tp.scale) == "number" and tp.scale > 0, "scale of " .. tp.id)
+		for _, name in tp.models do
+			local l = longest(name, tp)
+			assert(l >= 1 and l <= 9, ("%s is %.1f studs"):format(name, l))
+		end
+	end
+	local tire = longest("Tire_Voxel_Flat", byId.tire)
+	local shoe = longest("Sneaker_Voxel_Black", byId.shoe)
+	local bottle = longest("Bottle_Voxel", byId.bottle)
+	local can = longest("Can_Voxel_Tuna_Blue", byId.can)
+	assert(tire > shoe and shoe > bottle and bottle > can, ("%.1f %.1f %.1f %.1f"):format(tire, shoe, bottle, can))
+	assert(Models.Can_Voxel_Tuna_Blue.size[1] * byId.can.scale < Models.Bottle_Voxel.size[2] * byId.bottle.scale, "can wider than a bottle is tall")
+end)
+
+test("models: Loot.modelFor is deterministic by item id and uses every model of the type", function()
+	for _, tp in cfg.Types do
+		local seen, n = {}, 0
+		for id = 1, 600 do
+			local a, b = Loot.modelFor(cfg, tp.id, id), Loot.modelFor(cfg, tp.id, id)
+			assert(a == b, "not deterministic")
+			if not seen[a] then
+				seen[a], n = true, n + 1
+			end
+		end
+		assert(n == #tp.models, ("%s uses %d of %d models"):format(tp.id, n, #tp.models))
+	end
+end)
+
+test("drift: water sway is deterministic, bounded and differs between items and over time", function()
+	local maxY, maxA = 0, 0
+	local differs, moves = false, false
+	for id = 1, 200 do
+		for t = 0, 30, 0.5 do
+			local dy, roll, yaw = Loot.drift(id, t)
+			maxY, maxA = math.max(maxY, math.abs(dy)), math.max(maxA, math.abs(roll), math.abs(yaw))
+			local dy2 = Loot.drift(id, t)
+			assert(dy == dy2, "not deterministic")
+		end
+		differs = differs or Loot.drift(id, 1) ~= Loot.drift(id + 1, 1)
+		moves = moves or Loot.drift(id, 0) ~= Loot.drift(id, 3)
+	end
+	assert(maxY <= 0.6 and maxA <= 0.5, ("too wide: %.2f %.2f"):format(maxY, maxA))
+	assert(differs and moves, "static or in lockstep")
+end)
+
+test("zone 6: 10000 pieces on the level-1 seabed, under water, inside x and z of level 1", function()
+	local n = 0
+	for _, item in listFor(7) do
+		if item.zone == 6 then
+			n += 1
+			assert(math.abs(item.x) <= 120 and item.z >= 90 and item.z <= 1240, "outside level 1")
+			assert(math.abs(item.y - (Cave.sandTop(caveCfg, item.x, item.z) + 0.6)) < 1e-9, "not on the seabed")
+			assert(item.y < cfg.SurfaceY, "above water")
+		end
+	end
+	assert(n == 10000, "count " .. n)
+end)
+
+test("stream: index puts every item in exactly one cell and cellsNear covers every item within the radius", function()
+	local list = listFor(7)
+	local S = cfg.Stream
+	local index = Loot.index(list, S.Cell)
+	local seen = {}
+	for _, items in index do
+		for _, it in items do
+			assert(not seen[it.id], "item in two cells")
+			seen[it.id] = true
+		end
+	end
+	assert(#list == (function() local c = 0 for _ in seen do c += 1 end return c end)(), "item missing from index")
+	for _, p in { { 0, 30 }, { -120, 600 }, { 55, 1200 }, { 3, 3 } } do
+		local keys = {}
+		for _, k in Loot.cellsNear(p[1], p[2], S.Radius, S.Cell) do
+			keys[k] = true
+		end
+		for _, it in list do
+			if (it.x - p[1]) ^ 2 + (it.z - p[2]) ^ 2 <= S.Radius ^ 2 then
+				local cx, cz = Loot.cellOf(it.x, it.z, S.Cell)
+				assert(keys[Loot.cellKey(cx, cz)], "item in radius but its cell is not returned")
+			end
+		end
+	end
+end)
+
+test("stream: the radius window holds a bounded number of pieces anywhere on level 1", function()
+	local list, S = listFor(7), cfg.Stream
+	local index = Loot.index(list, S.Cell)
+	local worst = 0
+	for z = 20, 1240, 90 do
+		local n = 0
+		for _, k in Loot.cellsNear(0, z, S.Radius, S.Cell) do
+			n += if index[k] then #index[k] else 0
+		end
+		worst = math.max(worst, n)
+	end
+	assert(worst <= 3500, "too many pieces around the player: " .. worst)
+end)
+
+test("loot: only a full bag can be thrown", function()
+	assert(Loot.canThrow(25, 25) and Loot.canThrow(30, 25), "full or over capacity (capacity lowered) is full")
+	assert(not Loot.canThrow(24, 25) and not Loot.canThrow(0, 25))
+	assert(not Loot.canThrow(0, 0), "a zero-size bag is not a full bag")
 end)
 
 return true

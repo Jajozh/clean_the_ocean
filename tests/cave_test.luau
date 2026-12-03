@@ -25,6 +25,10 @@ test("profile: dry level, then gently down to shelf 1, shelf 1 flat, smooth drop
 	for z = cfg.ZNorth, zShelf - 1 do
 		assert(math.abs(Cave.surfaceTop(cfg, z + 1) - Cave.surfaceTop(cfg, z)) < 0.3, "shallows are not gentle at z " .. z)
 	end
+	for z = zShelf, L.Plateau1End + L.DropLength - 1 do
+		assert(math.abs(Cave.surfaceTop(cfg, z + 1) - Cave.surfaceTop(cfg, z)) < 0.45, "drop steeper than ~24 deg at z " .. z)
+	end
+	assert(math.abs(Cave.surfaceTop(cfg, zShelf - 1) - Cave.surfaceTop(cfg, zShelf - 700)) / 699 < 0.07, "shelf slope above ~4 deg")
 	local mid = Cave.surfaceTop(cfg, L.Plateau1End + L.DropLength / 2)
 	assert(math.abs(mid - (cfg.Top[2] + cfg.Top[3]) / 2) < 1e-9, "drop is symmetric (S-curve)")
 end)

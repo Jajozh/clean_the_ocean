@@ -5,8 +5,8 @@
 return {
 	Light = {
 		StartM = 3,
-		K = { 0.15, 0.07, 0.04 },
-		SunPower = 2, -- прямое солнце (Lighting.Brightness) гаснет быстрее, чем рассеянный свет: exp(-SunPower*K*m). Глубоко видно только конус фонаря
+		K = { 0.15, 0.055, 0.04 },
+		SunPower = 1.5, -- прямое солнце (Lighting.Brightness) гаснет быстрее, чем рассеянный свет: exp(-SunPower*K*m). Глубоко видно только конус фонаря
 		BlackFrom = 285, -- чуть выше дна 3 уровня (296..304): у дна свет ровно 0
 		FadeLen = 40,
 		FogK = 0.065, -- видимость: fogEnd = max(FogMin, Surface.fogEnd * exp(-FogK * (m - StartM)))
@@ -24,7 +24,7 @@ return {
 		Deep = { density = 0.8, tint = { 0.4, 0.45, 0.7 } },
 	},
 	-- Завеса: чёрные плиты каждые Step студов (4 = 1 м) до Bottom, шириной Size вокруг центра. Сверху вниз глубже = темнее.
-	Veil = { Step = 1, Bottom = 325, Size = 1600, CenterX = 0, CenterZ = 150 },
+	Veil = { Step = 1, Bottom = 325, X0 = -132, X1 = 132, Z0 = -20, Z1 = 950 }, -- плиты только над южной зоной сбора (не над океаном вокруг острова: иначе он темнеет)
 	-- PROTOTYPE: фонарь на голове. Key = имя Enum.KeyCode.
 	-- Levels[n] выбирается атрибутом игрока FlashlightLevel (по умолчанию 1).
 	Flashlight = {
