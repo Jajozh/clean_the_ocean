@@ -46,7 +46,9 @@ local function writeBlock(terrain: Terrain, shape_dist: { number }, nx: number, 
 					local edge = Cave.floorY(caveCfg, math.sign(x) * caveCfg.X, z)
 					h = OceanFloor.flankFloor(edge, h, math.abs(x) - S.x1, cfg.Flank.Width)
 				end
-				local mat = if d < DEEP_FROM and h > -60 then Enum.Material.Sand else Enum.Material.Slate
+				-- Склоны по бокам ямы полки 2 песчаные, как сама полка; граница песка по z неровная (шум), без прямой линии.
+				local pitSand = flank and z > caveCfg.Level1.Plateau1End + math.noise(x / 45, z / 45, 5) * 2 * 50
+				local mat = if pitSand or (d < DEEP_FROM and h > -60) then Enum.Material.Sand else Enum.Material.Slate
 				for yi = 1, ny do
 					local cellY = bottom + (yi - 1) * CELL
 					local solid = math.clamp((h - (cellY + RENDER_SHIFT)) / CELL, 0, 1)
@@ -61,7 +63,10 @@ local function writeBlock(terrain: Terrain, shape_dist: { number }, nx: number, 
 		end
 	end
 	local x0, zMin = N.x0 + xa * CELL, N.z0 + zc * CELL
-	terrain:WriteVoxels(Region3.new(Vector3.new(x0, bottom, zMin), Vector3.new(x0 + cols * CELL, cfg.Top, zMin + n * CELL)), CELL, materials, occupancy)
+	local region = Region3.new(Vector3.new(x0, bottom, zMin), Vector3.new(x0 + cols * CELL, cfg.Top, zMin + n * CELL))
+	-- Сначала очистить: запись воды в клетку не стирает грунт, что там был, и при пересборке над дном висели куски старой корки.
+	terrain:FillRegion(region, CELL, Enum.Material.Air)
+	terrain:WriteVoxels(region, CELL, materials, occupancy)
 	return columns
 end
 
@@ -83,8 +88,10 @@ function M.beach(terrain: Terrain): number
 end
 
 -- Пишет террейн. Саму зону сбора (Config/Ocean.Skip) не трогает; по бокам неё (Flank) террейн идёт до основания зоны и сшивается с ней по дну.
--- Порядок: сначала CaveBuilder, потом этот. Возвращает число записанных столбцов.
-function M.terrain(terrain: Terrain): number
+-- Порядок: сначала CaveBuilder, потом этот, потом снова CaveBuilder с fromZ у пещеры (камера 3 заходит под склоны Flank, а этот пишет
+-- склоны сплошными до Flank.Bottom). Возвращает число записанных столбцов.
+-- fromZ (необязательно): переписать только строки с z >= fromZ (без пляжа), например чтобы вернуть склоны у ямы полки 2.
+function M.terrain(terrain: Terrain, fromZ: number?): number
 	terrain:SetMaterialColor(Enum.Material.Sand, SAND_COLOR) -- тёплый песок, как у плит острова (и у южной зоны)
 	local shape = IslandShape.new(islandCfg, Layout.new(islandCfg))
 	local N, S = cfg.Near, cfg.Skip
@@ -114,7 +121,8 @@ function M.terrain(terrain: Terrain): number
 			block(0, nx, zc, n, false)
 		end
 	end
-	for zc = 0, nz - 1, CHUNK do
+	local zFirst = if fromZ then math.clamp((fromZ - N.z0) // CELL, 0, nz) else 0
+	for zc = zFirst, nz - 1, CHUNK do
 		local n = math.min(CHUNK, nz - zc)
 		local first, mixed = inSkipRow(zc), false
 		for r = zc + 1, zc + n - 1 do
@@ -129,7 +137,9 @@ function M.terrain(terrain: Terrain): number
 		end
 		task.wait()
 	end
-	M.beach(terrain)
+	if not fromZ then
+		M.beach(terrain)
+	end
 	return columns
 end
 

@@ -46,6 +46,8 @@ test("ocean: write box holds the island, the southern cave zone is skipped and m
 	local base = caveCfg.Top[4] - caveCfg.Floor
 	assert(cfg.Flank.Bottom <= base + 4 and cfg.Flank.Bottom % 4 == 0, "flank must reach the base of the cave")
 	assert(sk.x1 + cfg.Flank.Width < cfg.Near.x1, "flank must fit into the ocean box")
+	assert(caveCfg.Chamber.BackHalf >= sk.x1 + cfg.Flank.Width, "back rim of the shelf-2 pit must cover the flank slopes")
+	assert(caveCfg.Chamber.Rim >= cfg.Bottom and caveCfg.Chamber.Rim <= cfg.WaterTop, "back rim top must reach the ocean floor crust")
 	assert(OceanFloor.inRect(sk, 0, 500) and not OceanFloor.inRect(sk, 200, 500) and not OceanFloor.inRect(sk, 0, -100))
 end)
 

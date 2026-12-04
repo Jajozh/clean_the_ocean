@@ -34,26 +34,59 @@ end)
 test("seafloor: items sit on the floor (rocks slightly sunk) in their depth zone", function()
 	for _, it in items do
 		local k = cfg.Kinds[it.kind]
-		if k.region == "chamber" then
-			assert(it.y <= cave.Top[4] and it.y >= cave.Top[4] - it.size * 0.3 and it.z >= Cave.chamberStart(cave))
+		if it.cave then
+			local floor = Cave.chamberFloorY(cave, it.x, it.z)
+			assert(floor and it.y == floor, "cave plant off the cave floor")
+		elseif k.region == "chamber" then
+			local floor = Cave.chamberFloorY(cave, it.x, it.z)
+			assert(floor and it.y <= floor + 1e-9 and it.y >= floor - it.size * 0.3 and it.z >= Cave.chamberStart(cave), "deep rock off the cave floor")
 		else
 			local floor = Cave.floorY(cave, it.x, it.z)
 			assert(it.y <= floor + 1e-9 and it.y >= floor - it.size * 0.3, it.kind .. " floats or is buried")
 			local depth = cave.WaterTop - floor
 			assert(depth >= k.depth[1] and depth <= k.depth[2], ("%s at depth %.1f"):format(it.kind, depth))
 		end
-		assert(math.abs(it.x) <= cave.X - cfg.Margin + 1e-9)
-		assert(it.size >= k.size[1] - 1e-9 and it.size <= k.size[2] + 1e-9)
+		assert(it.cave or math.abs(it.x) <= cave.X - cfg.Margin + 1e-9) -- пещера шире песчаной зоны
+		local range = if it.cave and it.kind == "kelp" then cfg.CavePlants.KelpSize else k.size
+		assert(it.size >= range[1] - 1e-9 and it.size <= range[2] + 1e-9)
 	end
 end)
 
 test("seafloor: nothing in or next to the crevice, seagrass only in the shallows, kelp deeper than seagrass starts", function()
 	local cr = cave.Crevices[1]
 	for _, it in items do
+		if it.cave then
+			continue -- растения пещеры лежат на её дне под входом, в пятне света
+		end
 		local inside = math.abs(it.x) < cr.half + cfg.CreviceGap and it.z > cr.z0 - cfg.CreviceGap and it.z < cr.z1 + cfg.CreviceGap
 		assert(not inside, it.kind .. " in the crevice")
 		if it.kind == "seagrass" then
 			assert(it.z < Cave.chamberStart(cave), "seagrass past the drop")
+		end
+	end
+end)
+
+test("seafloor: the cave has only a few plants: a group in the light spot under the entrance, rare ones further out", function()
+	local cp = cfg.CavePlants
+	local lx, lz = Seafloor.lightSpot(cave)
+	local inner, outer = 0, {}
+	for _, it in items do
+		if it.cave then
+			local d = math.sqrt((it.x - lx) ^ 2 + (it.z - lz) ^ 2)
+			assert(d <= cp.Outer.Radius + 1e-9, "cave plant too far from the light")
+			if d <= cp.Radius then
+				inner += 1
+			else
+				table.insert(outer, it)
+			end
+		end
+	end
+	assert(inner > 0 and inner <= cp.kelp + cp.seagrass, "plants in the light " .. inner)
+	assert(#outer > 0 and #outer <= cp.Outer.kelp + cp.Outer.seagrass, "rare plants " .. #outer)
+	for i, a in outer do
+		for j = i + 1, #outer do
+			local b = outer[j]
+			assert((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 >= cp.Outer.Gap ^ 2, "rare plants too close")
 		end
 	end
 end)

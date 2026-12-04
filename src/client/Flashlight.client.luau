@@ -25,7 +25,8 @@ lamp.Anchored, lamp.CanCollide, lamp.CanQuery, lamp.CanTouch, lamp.CastShadow = 
 
 local light = Instance.new("SpotLight")
 light.Name = "Flashlight"
-light.Shadows = true
+-- Без теней: тени движущегося источника движок пересчитывает с запаздыванием, и пятно света «догоняет» взгляд.
+light.Shadows = false
 light.Face = Enum.NormalId.Front -- перед детали = направление взгляда (-Z)
 light.Parent = lamp
 
@@ -61,7 +62,8 @@ end
 applyLevel()
 applyOn()
 
-RunService.RenderStepped:Connect(function()
+-- Сразу после обновления камеры в том же кадре: иначе лампа смотрит туда, куда камера смотрела кадр назад, и свет отстаёт.
+RunService:BindToRenderStep("Flashlight", Enum.RenderPriority.Camera.Value + 1, function()
 	local camera = workspace.CurrentCamera
 	if not camera then
 		lamp.Parent, motesFolder.Parent = nil, nil

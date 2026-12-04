@@ -35,7 +35,7 @@ end)
 
 test("columns before the chamber are solid sand from the base up to the profile (no voids)", function()
 	local base = cfg.Top[4] - cfg.Floor
-	for z = cfg.ZNorth - L.Dry + 1.5, Cave.chamberStart(cfg) - 2, 7 do
+	for z = cfg.ZNorth - L.Dry + 1.5, Cave.chamberStart(cfg) + cfg.Chamber.NorthPad - cfg.Chamber.Reach - 2, 7 do
 		local top = Cave.sandTop(cfg, 0, z)
 		for y = top - 1, base + 1, -3 do
 			assert(solid(0, y, z), ("void at z %.1f y %.1f"):format(z, y))
@@ -45,17 +45,63 @@ test("columns before the chamber are solid sand from the base up to the profile 
 	assert(not solid(cfg.X + 2, -50, 100), "sides of the shallows stay open")
 end)
 
-test("chamber 3: shelf-2 slab over open water, floor at depth 307, rock walls, crevice open through the slab", function()
-	local cr = cfg.Crevices[1]
-	local zc, zm = (cr.z0 + cr.z1) / 2, Cave.chamberStart(cfg) + 20
-	assert(solid(0, cfg.Top[3] - 3, zm) and solid(0, cfg.Top[3] - cfg.Slab + 1, zm), "slab")
-	assert(not solid(0, (cfg.Top[3] - cfg.Slab + cfg.Top[4]) / 2, zm), "open chamber below the slab")
-	assert(solid(0, cfg.Top[4] - 1, zm) and not solid(0, cfg.Top[4] + 1, zm), "floor top is the level-3 depth")
-	assert(solid(cfg.X + 5, -200, zm), "rock wall")
-	for y = cfg.Top[3] - cfg.Slab + 1, cfg.Top[3] - 1 do
-		assert(not solid(0, y, zc), "crevice blocked at y " .. y)
+test("chamber 3: rocky cave under the shelf-2 roof, open in the middle, closed on every side, ragged entrance through the roof", function()
+	local ch, zS, zEnd = cfg.Chamber, Cave.chamberStart(cfg), L.ZEnd
+	local zc = Cave.entrance(cfg)
+	local zm, mid = (zS + zEnd) / 2, (cfg.Top[3] - cfg.Slab + cfg.Top[4]) / 2
+	assert(not solid(0, mid, zm), "open cave in the middle")
+	assert(solid(0, cfg.Top[3] - 1, zS + 30) and solid(0, cfg.Top[3] - ch.Roof + 1, zS + 30), "roof away from the entrance")
+	for y = cfg.Top[3] - cfg.Slab - ch.CeilDrop, cfg.Top[3] - 1, 2 do
+		assert(not solid(0, y, zc), "entrance blocked at y " .. y)
 	end
-	assert(solid(cr.half + 5, cfg.Top[3] - 3, zc), "rock beside the crevice")
+	-- Закрыта со всех сторон: у краёв записи по x (под склонами океана), на юге под задним бортом и у дна всегда скала.
+	local base, deepTop = cfg.Top[4] - cfg.Floor, cfg.Top[3] - ch.Deep
+	for y = base + 1, deepTop - ch.Roof, 6 do
+		for z = zS, zEnd - 1, 10 do
+			assert(solid(ch.BackHalf - 2, y, z) and solid(-(ch.BackHalf - 2), y, z), ("side open at y %.0f z %.0f"):format(y, z))
+		end
+		for x = -cfg.X, cfg.X, 10 do
+			assert(solid(x, y, zEnd + ch.Back - 2), ("south end open at x %.0f y %.0f"):format(x, y))
+		end
+	end
+	-- В 1.5 раза больше прежней (228 x 210 студов): пещера уходит под склоны по бокам и под склон перед полкой.
+	assert(not solid(150, mid, zm) and not solid(-150, mid, zm), "cave does not reach under the side slopes")
+	assert(not solid(0, mid, zS + ch.NorthPad + 30), "cave does not reach under the drop")
+	-- Неровно: высота дна и положение стены заметно гуляют (ниши и выступы), а не плоская коробка.
+	local lo, hi = math.huge, -math.huge
+	for x = -80, 80, 8 do
+		for z = zS + 40, zEnd - 50, 8 do
+			local f = Cave.chamberFloorY(cfg, x, z)
+			if f then
+				lo, hi = math.min(lo, f), math.max(hi, f)
+			end
+		end
+	end
+	assert(hi - lo > 8, ("cave floor too flat: %.1f"):format(hi - lo))
+	local wlo, whi = math.huge, -math.huge
+	for z = zS + 40, zEnd - 50, 6 do
+		local x = 0
+		while x < ch.BackHalf and not solid(x, mid, z) do
+			x += 1
+		end
+		wlo, whi = math.min(wlo, x), math.max(whi, x)
+	end
+	assert(whi - wlo > 8, ("side wall too straight: %.1f"):format(whi - wlo))
+	assert(Cave.waterAt(cfg, cfg.X + 6, mid, zm) and not Cave.waterAt(cfg, cfg.X + 6, -50, 100), "water fills wall niches only in the cave")
+	-- Задний борт ямы: скала от основания до уровня дна океана на всю ширину боковых склонов (под коркой океана нет дыры).
+	for y = cfg.Top[3], ch.Rim - 8, 8 do
+		for x = -(ch.BackHalf - 4), ch.BackHalf - 4, 16 do
+			assert(solid(x, y, zEnd + ch.Back - 2), ("back rim open at x %.0f y %.0f"):format(x, y))
+		end
+	end
+	assert(not solid(0, cfg.Top[3] + 4, zEnd - 40), "shelf 2 itself stays open water")
+	-- Под склонами океана по бокам Cave пишет только ниже Top[3] - Deep (продолжение пещеры), выше склоны океана не трогает.
+	for _, p in { { cfg.X + 6, zS - 10 }, { cfg.X + cfg.Wall + 10, zm } } do
+		for _, iv in Cave.column(cfg, p[1], p[2]) do
+			assert(iv.y1 <= deepTop + 1e-9, "cave writes over the ocean slope")
+		end
+		assert(not Cave.waterAt(cfg, p[1], deepTop + 1, p[2]), "cave writes water over the ocean slope")
+	end
 end)
 
 test("dunes: bounded by Amp, deterministic, vary along x, zero on the dry beach and where the drop ends", function()

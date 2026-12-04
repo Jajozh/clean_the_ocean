@@ -403,7 +403,7 @@ local function buildBarrier(island: Folder, showBarriers: boolean)
 		cellWall(cz, start, prev)
 	end
 
-	-- Стены вокруг плавательной зоны снаружи прямоугольника; север открыт.
+	-- Стены по бокам плавательной зоны; север (пляж) и юг (уход на глубину) открыты.
 	local s = Layout:swim()
 	local h = WALL_TOP_Y - y0
 	local cy = (WALL_TOP_Y + y0) / 2
@@ -411,7 +411,6 @@ local function buildBarrier(island: Folder, showBarriers: boolean)
 	local lenZ = s.maxZ - s.minZ + t
 	wall("SwimWest", Vector3.new(t, h, lenZ), CFrame.new(s.minX - t / 2, cy, midZ))
 	wall("SwimEast", Vector3.new(t, h, lenZ), CFrame.new(s.maxX + t / 2, cy, midZ))
-	wall("SwimSouth", Vector3.new(s.maxX - s.minX + 2 * t, h, t), CFrame.new((s.minX + s.maxX) / 2, cy, s.maxZ + t / 2))
 end
 
 local function buildOcean()

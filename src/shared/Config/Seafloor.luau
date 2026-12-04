@@ -15,4 +15,8 @@ return {
 		coral = { count = 85, depth = { 8, 62 }, size = { 1.2, 2.8 } },
 		deepRock = { count = 50, depth = { 0, 0 }, size = { 2, 8 }, region = "chamber" }, -- дно камеры 3
 	},
+	-- Пещера: света мало, растений минимум: несколько кустов только в пятне света под входом (радиус Radius от центра пятна).
+	-- Свой счётчик случайных чисел (Seed + 1), чтобы раскладка остального дна не сдвинулась.
+	-- Outer: ещё столько же, редко по кольцу от Radius до Outer.Radius, не ближе Gap друг к другу.
+	CavePlants = { kelp = 3, seagrass = 4, Radius = 38, KelpSize = { 8, 16 }, Outer = { kelp = 3, seagrass = 4, Radius = 150, Gap = 45 } },
 }

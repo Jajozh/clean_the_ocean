@@ -8,7 +8,7 @@ return {
 	Bottom = -52, -- низ записи
 	Near = { x0 = -800, x1 = 800, z0 = -872, z1 = 2100 },
 	Skip = { x0 = -132, x1 = 132, z0 = -16, z1 = 1988 }, -- z1: последняя строка CaveBuilder на сетке 4 (ZEnd 1990 -> 1988)
-	Flank = { Width = 120, Bottom = -324 },
+	Flank = { Width = 120, Bottom = -360 }, -- Bottom: до основания зоны (Cave.Top[4] - Cave.Floor)
 	Profile = { { 0, -6 }, { 16, -9 }, { 48, -15 }, { 150, -30 }, { 300, -42 } },
 	Wobble = { Amp = 2.5, Scale = 90, From = 60 }, -- рябь дна, начиная с расстояния From от берега
 	Far = { Half = 9000, Y = -2.1, Thickness = 2, Color = { 52, 134, 206 } },

@@ -14,6 +14,8 @@ end
 if not workspace:FindFirstChild("Seafloor") then
 	require(ReplicatedStorage.Shared.SeafloorBuilder).build()
 end
+-- рельеф и декор в плейсе старее кода (например, у коллеги после пулла) — пересобрать
+require(script.Parent.WorldUpgrade)()
 
 -- Bases выдаёт игрокам базы (первым: остальные берут базу по BaseIndex), Trash создаёт состояние игроков и объявляет брошенные в машину мешки, Crate делает из них коробки, Showcase хранит находки
 local services = {
