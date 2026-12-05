@@ -1,4 +1,6 @@
 -- Полировка по документу Vadim: шанс, цена и правила попыток. Предмет = { r редкость, q качество 1..5, tries, ups, streak }. Без Roblox API.
+local Economy = require("./Economy")
+
 local Polish = {}
 
 function Polish.new(r: number, q: number)
@@ -44,6 +46,22 @@ function Polish.apply(cfg, item, roll: number)
 		ups = if ok then item.ups + 1 else item.ups,
 		streak = if ok then 0 else item.streak + 1,
 	}
+end
+
+-- Что покажет окно полировки: можно ли, во что поднимаем, шанс и цена этой попытки, сколько попыток осталось и доход до и после.
+function Polish.preview(cfg, item)
+	local can = Polish.canPolish(cfg, item)
+	local view = { can = can, left = cfg.Polish.Tries - item.tries }
+	if can then
+		local target = Polish.target(item)
+		view.target = target
+		view.attempt = item.tries + 1
+		view.chance = Polish.chance(cfg, item.r, target, item.streak)
+		view.cost = Polish.cost(cfg, item.r, view.attempt)
+		view.incomeBefore = Economy.itemIncome(cfg, item.r, item.q)
+		view.incomeAfter = Economy.itemIncome(cfg, item.r, target)
+	end
+	return view
 end
 
 return Polish

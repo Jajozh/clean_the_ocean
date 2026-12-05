@@ -19,4 +19,12 @@ function M.build()
 	end
 end
 
+-- Полировочная машина базы игрока (базу выдаёт services/Bases, атрибут BaseIndex).
+function M.machineFor(player: Player): BasePart?
+	local island = workspace:FindFirstChild("Island")
+	local base = island and island:FindFirstChild("Bases") and island.Bases:FindFirstChild("Base" .. (player:GetAttribute("BaseIndex") or 1))
+	local slot = base and base:FindFirstChild("Polisher")
+	return slot and slot:FindFirstChild("Machine")
+end
+
 return M

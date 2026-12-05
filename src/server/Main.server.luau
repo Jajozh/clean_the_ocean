@@ -26,6 +26,7 @@ local services = {
 	require(script.Parent.services.Crate),
 	require(script.Parent.services.Money),
 	require(script.Parent.services.Upgrades),
+	require(script.Parent.services.Polish),
 	require(script.Parent.services.Shelf),
 }
 for _, s in services do

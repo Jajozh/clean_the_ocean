@@ -87,4 +87,18 @@ test("polish: a new item cannot be polished and the target of the next step is o
 	assert(Polish.target(Polish.new(1, 4)) == 3 and Polish.target(Polish.new(1, 2)) == 1)
 end)
 
+test("polish: the preview shows the target, chance, price, attempt and the income before and after", function()
+	local item = Polish.new(3, 4) -- Rare, Сильная ржавчина
+	local v = Polish.preview(cfg, item)
+	assert(v.can and v.target == 3 and v.attempt == 1 and v.cost == 2700 and v.left == 3)
+	near(v.chance, 0.52, 0.001)
+	assert(v.incomeBefore == 270 * 0.45 and v.incomeAfter == 270 * 0.6)
+	local failed = Polish.apply(cfg, item, 0.99)
+	local v2 = Polish.preview(cfg, failed)
+	assert(v2.attempt == 2 and v2.cost == 5400 and v2.left == 2)
+	near(v2.chance, 0.57, 0.001)
+	assert(not Polish.preview(cfg, Polish.new(1, 1)).can, "a new item has nothing to polish")
+	assert(Polish.preview(cfg, Polish.new(1, 1)).cost == nil)
+end)
+
 return true
