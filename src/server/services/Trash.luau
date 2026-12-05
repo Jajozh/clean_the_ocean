@@ -17,6 +17,8 @@ local RecyclerBuilder = require(script.Parent.Parent.builders.RecyclerBuilder)
 local Recycler = require(Shared.Recycler)
 local recyclerCfg = require(Shared.Config.Recycler)
 local recyclerAnim = require(Shared.Config.RecyclerAnim)
+local Oxygen = require(Shared.Oxygen)
+local oxygenCfg = require(Shared.Oxygen.Config)
 local Throw = require(Shared.Throw)
 local throwCfg = require(Shared.Config.Throw)
 
@@ -205,6 +207,17 @@ function M.Start()
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		lists[p], states[p], lastDrop[p] = nil, nil, nil
+	end)
+	Events.OutOfAir:Connect(function(player)
+		local st = states[player]
+		if not st then
+			return
+		end
+		local had = st.bag
+		local lost = Oxygen.lost(oxygenCfg, had)
+		st.bag = had - lost -- потерянное уже собрано (collected): зона не пополняется, мусор конечный
+		sendBag(player, nil)
+		noteRemote:FireClient(player, if lost > 0 then ("Кислород кончился: потеряно %d из %d"):format(lost, had) else "Кислород кончился")
 	end)
 end
 

@@ -1,4 +1,4 @@
--- HUD: глубина, кислород (только вид), мешок, градусник 0-80 м, баннер слоя.
+-- HUD: глубина, кислород (считает сервер, берём из атрибутов игрока O2 и O2Max), мешок, градусник 0-80 м, баннер слоя.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -7,6 +7,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SURFACE_Y = require(Shared.Config.Loot).SurfaceY
 local Layers = require(Shared.Config.Layers)
 local cfg = require(Shared.Config.Hud)
+local Oxygen = require(Shared.Oxygen)
+local oxygenCfg = require(Shared.Oxygen.Config)
 local HudModel = require(Shared.HudModel)
 local player = Players.LocalPlayer
 local mps = Layers.metersPerStud
@@ -130,13 +132,11 @@ local function layerAt(depth: number)
 	return found
 end
 
-local o2, current = cfg.O2Max, nil
-local last = os.clock()
+local current = nil
 while true do
 	task.wait(0.1)
 	local now = os.clock()
-	local dt, camera = now - last, workspace.CurrentCamera
-	last = now
+	local camera = workspace.CurrentCamera
 	if camera then
 		local depth = SURFACE_Y - camera.CFrame.Position.Y
 		local m = HudModel.meters(depth)
@@ -145,12 +145,13 @@ while true do
 		marker.Text = "◀ " .. mr .. " m"
 		marker.Position = UDim2.new(1, 18, HudModel.gaugePosition(m), 0)
 
-		o2 = HudModel.o2Step(o2, dt, depth > 0)
-		local f = HudModel.o2Fraction(o2)
+		local o2Max = player:GetAttribute("O2Max") or oxygenCfg.Max
+		local o2 = player:GetAttribute("O2") or o2Max
+		local f = math.clamp(o2 / o2Max, 0, 1)
 		o2Text.Text = tostring(math.ceil(o2))
-		stroke.Color = c3(HudModel.o2Color(f))
+		stroke.Color = c3(Oxygen.color(oxygenCfg, f))
 		-- ниже порога кольцо мигает
-		stroke.Transparency = if f <= cfg.O2Low and math.floor(now * 3) % 2 == 0 then 0.8 else 0
+		stroke.Transparency = if f <= oxygenCfg.Warn and math.floor(now * 3) % 2 == 0 then 0.8 else 0
 
 		if depth <= 0 then
 			current = nil

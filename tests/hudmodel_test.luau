@@ -35,23 +35,6 @@ test("hud: gradient from blue at 0 to violet at the bottom, channels 0..1", func
 	end
 end)
 
-test("hud: O2 is only a visual: drains under water, refills above, clamped, never errors at 0", function()
-	assert(cfg.O2Max == 60)
-	local v = cfg.O2Max
-	v = HudModel.o2Step(v, 10, true)
-	assert(v == cfg.O2Max - 10 * cfg.O2Drain)
-	assert(HudModel.o2Step(5, 100, true) == 0, "clamped at 0")
-	assert(HudModel.o2Step(5, 100, false) == cfg.O2Max, "clamped at max when refilling")
-	assert(HudModel.o2Step(30, 1, false) == 30 + cfg.O2Refill)
-end)
-
-test("hud: ring colour green when full, red when low (<= 20%), fraction of max", function()
-	local g, r = HudModel.o2Color(1), HudModel.o2Color(0.1)
-	assert(g[2] > g[1] and g[2] > g[3], "full is not green")
-	assert(r[1] > r[2] and r[1] > r[3], "low is not red")
-	assert(HudModel.o2Fraction(30) == 0.5)
-end)
-
 test("hud: Layers.metersPerStud agrees with the model", function()
 	assert(Layers.metersPerStud == 1 / 4)
 end)

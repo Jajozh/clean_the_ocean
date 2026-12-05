@@ -25,20 +25,4 @@ function M.gradientAt(t: number): { number }
 	return { table.unpack(g[#g].c) }
 end
 
-function M.o2Step(value: number, dt: number, underwater: boolean): number
-	local d = if underwater then -cfg.O2Drain else cfg.O2Refill
-	return math.clamp(value + d * dt, 0, cfg.O2Max)
-end
-
-function M.o2Fraction(value: number): number
-	return value / cfg.O2Max
-end
-
-function M.o2Color(fraction: number): { number }
-	if fraction <= cfg.O2Low then
-		return { 0.95, 0.2, 0.2 }
-	end
-	return { 0.3, 0.85, 0.4 }
-end
-
 return M
