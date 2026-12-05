@@ -249,7 +249,8 @@ local function collect(_, state)
 	return Enum.ContextActionResult.Sink
 end
 ContextActionService:BindAction("CollectTrash", collect, true, Enum.KeyCode.E)
-ContextActionService:SetTitle("CollectTrash", "E")
+ContextActionService:SetTitle("CollectTrash", "СБОР")
+ContextActionService:SetPosition("CollectTrash", UDim2.new(1, -110, 1, -170))
 
 -- Создание деталей из очереди (не больше PerFrame за кадр) и покачивание подводного мусора (течение) вблизи игрока.
 RunService.Heartbeat:Connect(function()

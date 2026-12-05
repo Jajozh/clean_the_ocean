@@ -78,4 +78,6 @@ ContextActionService:BindAction("ThrowBag", function(_, state)
 		release()
 	end
 	return Enum.ContextActionResult.Pass
-end, false, Enum.KeyCode.G)
+end, true, Enum.KeyCode.G) -- true: на телефоне рисуется кнопка, удержание заряжает бросок
+ContextActionService:SetTitle("ThrowBag", "БРОСОК")
+ContextActionService:SetPosition("ThrowBag", UDim2.new(1, -190, 1, -250))

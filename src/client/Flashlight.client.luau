@@ -1,6 +1,7 @@
 -- PROTOTYPE: обычный фонарик (SpotLight от головы по взгляду камеры) + взвесь в воде (крошечные Part-ы), которую подсвечивает конус.
 -- Освещение мира от фонаря не зависит: только SpotLight и этот конус. игрока по взгляду камеры (а не вперёд от головы: в плавании тело наклонено, а от камеры в 3-м лице светило бы назад).
 -- Клавиша из Config.DepthLight.Flashlight.Key. Состояние в атрибуте игрока FlashlightOn: его меняет клавиша.
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -107,11 +108,15 @@ RunService:BindToRenderStep("Flashlight", Enum.RenderPriority.Camera.Value + 1, 
 	end
 end)
 
-UserInputService.InputBegan:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode[cfg.Key] and not UserInputService:GetFocusedTextBox() then
+-- Клавиша и экранная кнопка на телефоне (ContextActionService сам рисует кнопку, когда есть сенсорный экран).
+ContextActionService:BindAction("ToggleFlashlight", function(_, state)
+	if state == Enum.UserInputState.Begin then
 		player:SetAttribute("FlashlightOn", not isOn())
 	end
-end)
+	return Enum.ContextActionResult.Pass
+end, true, Enum.KeyCode[cfg.Key])
+ContextActionService:SetTitle("ToggleFlashlight", "ФОНАРЬ")
+ContextActionService:SetPosition("ToggleFlashlight", UDim2.new(1, -90, 1, -330))
 
 player:GetAttributeChangedSignal("FlashlightOn"):Connect(applyOn)
 player:GetAttributeChangedSignal("Up_flashlight"):Connect(applyLevel)

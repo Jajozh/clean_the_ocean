@@ -2,6 +2,9 @@
 -- Иконки: картинка или значок ✕, пока её нет. Звук клика на всех кнопках.
 local SoundService = game:GetService("SoundService")
 local TextService = game:GetService("TextService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local UiScale = require(ReplicatedStorage:WaitForChild("Shared").UiScale)
 
 local Kit = {}
 
@@ -136,6 +139,7 @@ function Kit.window(gui: ScreenGui, title: string, size: Vector2, accent: Color3
 	local body = Instance.new("Frame")
 	body.Name, body.BackgroundTransparency, body.Position, body.Size = "Body", 1, UDim2.fromOffset(16, 76), UDim2.new(1, -32, 1, -92)
 	body.Parent = root
+	Kit.autoScale(root, size.X, size.Y)
 	local window = { root = root, body = body }
 	function window.close()
 		root.Visible = false
@@ -144,6 +148,23 @@ function Kit.window(gui: ScreenGui, title: string, size: Vector2, accent: Color3
 	x.ZIndex = 6
 	root.Parent = gui
 	return window
+end
+
+-- Подгоняет масштаб объекта под экран (телефон): объект w×h целиком помещается; следит за изменением размера экрана.
+function Kit.autoScale(obj: GuiObject, w: number, h: number)
+	local scale = Instance.new("UIScale")
+	scale.Parent = obj
+	local function fit()
+		local cam = workspace.CurrentCamera
+		if cam then
+			scale.Scale = UiScale.fit(cam.ViewportSize.X, cam.ViewportSize.Y, w, h)
+		end
+	end
+	fit()
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
 end
 
 -- Ширина текста в пикселях (для подгонки значков рядом с надписью).
