@@ -18,6 +18,7 @@ function M.start()
 	local player = Players.LocalPlayer
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "Windows", false, true, 20
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- дети поверх родителя: на этом построен Kit
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local windows = {}

@@ -1,4 +1,4 @@
--- Окно «Магазин» (за Robux): геймпассы, паки монет, зелье, стартовый набор и верные полировки. Карточки без созданного id помечены ✕ и «скоро».
+-- Окно «Магазин» (за Robux): геймпассы, паки монет, зелье, стартовый набор и верные полировки. Карточки без созданного id помечены X и «скоро».
 -- Покупку ведёт MarketplaceService (диалог Roblox), выдаёт сервер (services/Passes).
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")

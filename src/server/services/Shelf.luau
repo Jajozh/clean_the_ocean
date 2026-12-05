@@ -279,6 +279,7 @@ function M.Init(remotes: Folder)
 			onFind(player, Items.new(key, math.clamp(math.floor(q), 1, 5)))
 		end
 	end)
+	Actions.debug("buyShowcase", buy) -- только в Studio: то же, что подсказка «Купить» у подиума
 	Actions.debug("giveCoins", function(player: Player, n)
 		local v = Actions.num(n)
 		if v then

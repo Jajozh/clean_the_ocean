@@ -1,5 +1,5 @@
--- Набор для окон в стиле roachanomics: шрифт Fredoka заглавными с чёрной обводкой, тёмные квадратные рамки (9 px), цветные плитки с шахматкой, красная кнопка ✕.
--- Иконки: картинка или значок ✕, пока её нет. Звук клика на всех кнопках.
+-- Набор для окон в стиле roachanomics: шрифт Fredoka заглавными с чёрной обводкой, тёмные квадратные рамки (9 px), цветные плитки с шахматкой, красная кнопка X.
+-- Иконки: картинка или значок X, пока её нет. Звук клика на всех кнопках.
 local SoundService = game:GetService("SoundService")
 local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -80,7 +80,7 @@ function Kit.tile(parent: Instance, color: Color3, size: UDim2, pos: UDim2?): Fr
 	return f
 end
 
--- Иконка: картинка или ✕, пока её нет.
+-- Иконка: картинка или X, пока её нет.
 function Kit.icon(parent: Instance, id: string?, size: UDim2, pos: UDim2?, anchor: Vector2?): GuiObject
 	local obj: GuiObject
 	if id then
@@ -88,7 +88,7 @@ function Kit.icon(parent: Instance, id: string?, size: UDim2, pos: UDim2?, ancho
 		img.BackgroundTransparency, img.Image, img.ScaleType = 1, id, Enum.ScaleType.Fit
 		obj = img
 	else
-		local x = Kit.fitLabel(parent, "✕", size, pos or UDim2.new(), 60, Color3.fromRGB(255, 90, 90))
+		local x = Kit.fitLabel(parent, "X", size, pos or UDim2.new(), 60, Color3.fromRGB(255, 90, 90))
 		x.AnchorPoint = anchor or Vector2.zero
 		x.Name = "Missing"
 		return x
@@ -116,7 +116,7 @@ function Kit.button(parent: Instance, text: string, color: Color3, size: UDim2, 
 	return f
 end
 
--- Окно по центру: тёмная рамка, шахматный фон, полоса названия, красная кнопка ✕. Возвращает { root, body, close() }.
+-- Окно по центру: тёмная рамка, шахматный фон, полоса названия, красная кнопка X. Возвращает { root, body, close() }.
 function Kit.window(gui: ScreenGui, title: string, size: Vector2, accent: Color3?)
 	local root = Instance.new("Frame")
 	root.Name = title
@@ -144,7 +144,7 @@ function Kit.window(gui: ScreenGui, title: string, size: Vector2, accent: Color3
 	function window.close()
 		root.Visible = false
 	end
-	local x = Kit.button(root, "✕", Kit.COLORS.red, UDim2.fromOffset(54, 46), UDim2.new(1, -66, 0, 9), window.close)
+	local x = Kit.button(root, "X", Kit.COLORS.red, UDim2.fromOffset(54, 46), UDim2.new(1, -66, 0, 9), window.close)
 	x.ZIndex = 6
 	root.Parent = gui
 	return window
