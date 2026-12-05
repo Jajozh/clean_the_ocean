@@ -70,6 +70,30 @@ function Items.zoneOfBag(counts: { number }, roll: number): number
 	return #counts
 end
 
+-- Уровень мусора (1..3) по глубине в студах под водой.
+function Items.levelOfDepth(cfg, depth: number): number
+	local z = cfg.ZoneDepth
+	return if depth < z[1] then 1 elseif depth < z[2] then 2 else 3
+end
+
+-- Мешок после потери n штук: каждый раз убывает самая большая куча. Вход не меняется.
+function Items.removeFromBag(counts: { number }, n: number): { number }
+	local out = table.clone(counts)
+	for _ = 1, n do
+		local best = 1
+		for level, c in out do
+			if c > out[best] then
+				best = level
+			end
+		end
+		if out[best] <= 0 then
+			break
+		end
+		out[best] -= 1
+	end
+	return out
+end
+
 -- Качество (1..5) предмета; бросается отдельно и одинаково для всех редкостей и уровней.
 function Items.qualityRoll(cfg, roll: number): number
 	for q, p in cfg.Quality.Chance do

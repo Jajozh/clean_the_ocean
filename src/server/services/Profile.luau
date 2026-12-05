@@ -21,17 +21,19 @@ local lastSaved: { [Player]: string } = {} -- подпись последней 
 local providers: { [string]: (Player) -> any } = {}
 local noteRemote: RemoteEvent
 
-local upgradeIds = {}
-for id in econ.Upgrades do
-	table.insert(upgradeIds, id)
-end
-table.sort(upgradeIds)
-
--- Подпись содержимого в фиксированном порядке полей: равные подписи = нечего сохранять.
+-- Подпись содержимого: равные подписи = нечего сохранять. Ключи таблиц идут в порядке сортировки.
 local function signature(p): string
-	local parts = { "c" .. p.coins, "s" .. p.suit, "b" .. p.bag }
-	for _, id in upgradeIds do
-		table.insert(parts, id .. p.up[id])
+	local e = Profile.encode(p)
+	local parts = { e.coins, e.suit, e.own, e.inv, table.concat(e.bagz, ","), table.concat(e.shelf, ",") }
+	for _, tbl in { e.up, e.dex } do
+		local keys = {}
+		for k in tbl do
+			table.insert(keys, k)
+		end
+		table.sort(keys)
+		for _, k in keys do
+			table.insert(parts, k .. tbl[k])
+		end
 	end
 	return table.concat(parts, "|")
 end
@@ -69,14 +71,17 @@ local function save(player: Player, force: boolean?)
 			p[name] = value
 		end
 	end
+	local total = 0
+	for _, n in p.bagz do
+		total += n
+	end
+	p.bag = total
 	local sig = signature(p)
 	if sig == lastSaved[player] and not force then
 		return
 	end
 	p.seen = os.time()
-	local copy = table.clone(p)
-	copy.up = table.clone(p.up)
-	if Persist.save(cfg.Store, player.UserId, copy) then
+	if Persist.save(cfg.Store, player.UserId, Profile.encode(p)) then
 		lastSaved[player] = sig
 	end
 end

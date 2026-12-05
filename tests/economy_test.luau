@@ -111,7 +111,9 @@ test("economy: showcases 1-3 free, 4-8 cost 15k..10M", function()
 	for k = 4, 8 do
 		assert(Economy.showcasePrice(cfg, k) == price[k - 3])
 	end
-	assert(Economy.showcasePrice(cfg, 9) == nil, "no ninth showcase on this floor")
+	assert(Economy.showcasePrice(cfg, 9) == 30000000, "the next floor continues the series (x3)")
+	assert(Economy.showcasePrice(cfg, 24) and Economy.showcasePrice(cfg, 24) < 1e15, "the last showcase stays an exact number of coins")
+	assert(Economy.showcasePrice(cfg, 25) == nil and Economy.showcasePrice(cfg, 0) == nil, "no more showcases than the floors give")
 end)
 
 test("economy: the till holds 2 hours, offline pays 50% into the same till", function()

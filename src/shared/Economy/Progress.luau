@@ -39,13 +39,23 @@ function Progress.suitOxygenBonus(cfg, suit: number, zone: number): number
 	return sum
 end
 
--- Цена витрины номер k на этаже: 0 для бесплатных, nil за пределами этажа.
+-- Цена витрины номер k (по всем этажам): 0 для бесплатных, дальше по таблице (4..8), выше 8-й каждая ×Floors.Growth; nil за пределами этажей.
 function Progress.showcasePrice(cfg, k: number): number?
 	local s = cfg.Showcases
-	if k < 1 or k > s.Count then
+	if k < 1 or k > s.Count * cfg.Floors.Max then
 		return nil
 	end
-	return if k <= s.Free then 0 else s.Price[k - s.Free]
+	if k <= s.Free then
+		return 0
+	elseif k <= s.Count then
+		return s.Price[k - s.Free]
+	end
+	return s.Price[#s.Price] * cfg.Floors.Growth ^ (k - s.Count)
+end
+
+-- Этаж (1..) витрины номер k.
+function Progress.floorOf(cfg, k: number): number
+	return (k - 1) // cfg.Showcases.Count + 1
 end
 
 -- Касса витрины вмещает Cash.Minutes минут её дохода.

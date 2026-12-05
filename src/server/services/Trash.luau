@@ -19,6 +19,8 @@ local Recycler = require(Shared.Recycler)
 local recyclerCfg = require(Shared.Config.Recycler)
 local recyclerAnim = require(Shared.Config.RecyclerAnim)
 local Oxygen = require(Shared.Oxygen)
+local Economy = require(Shared.Economy)
+local econ = require(Shared.Economy.Config)
 local oxygenCfg = require(Shared.Oxygen.Config)
 local Throw = require(Shared.Throw)
 local throwCfg = require(Shared.Config.Throw)
@@ -35,19 +37,35 @@ local bagRemote: RemoteEvent
 local noteRemote: RemoteEvent
 local dropped: Folder
 local lists = {} -- [Player] = список мусора
-local states = {} -- [Player] = { bag, collected }
+local states = {} -- [Player] = { bag штук, levels штук по уровням глубины 1..3, collected, capacity вместимость мешка }
 local lastDrop = {}
 
+local function sum(levels: { number }): number
+	local n = 0
+	for _, c in levels do
+		n += c
+	end
+	return n
+end
+
 local function sendBag(player: Player, collectedId: number?)
-	local bag = states[player].bag
-	player:SetAttribute("BagCount", bag) -- реплицируется всем: по ним рисуется мешок в руках
-	player:SetAttribute("BagSize", lootCfg.BagSize)
-	bagRemote:FireClient(player, bag, lootCfg.BagSize, collectedId)
+	local st = states[player]
+	player:SetAttribute("BagCount", st.bag) -- реплицируется всем: по ним рисуется мешок в руках
+	player:SetAttribute("BagSize", st.capacity)
+	bagRemote:FireClient(player, st.bag, st.capacity, collectedId)
+end
+
+-- Вместимость мешка по уровню улучшения «Мешок» из профиля (до загрузки профиля стартовая).
+local function refreshCapacity(player: Player)
+	local st, profile = states[player], Profile.get(player)
+	if st then
+		st.capacity = Economy.bagCapacity(econ, if profile then profile.up.bag else 0)
+	end
 end
 
 local function onPlayer(player: Player)
 	lists[player] = Loot.generate(lootCfg, swim, Loot.seedFor(player.UserId, 1), ground)
-	states[player] = { bag = 0, collected = {} }
+	states[player] = { bag = 0, levels = { 0, 0, 0 }, collected = {}, capacity = Economy.bagCapacity(econ, 0) }
 	player.CharacterAdded:Connect(function()
 		sendBag(player, nil)
 	end)
@@ -62,6 +80,7 @@ local function collect(player: Player, id: number)
 	local p = root.Position
 	if Loot.pickup(lootCfg, list, st, id, { x = p.X, y = p.Y, z = p.Z }) then
 		st.bag += 1
+		st.levels[Economy.levelOfDepth(econ, lootCfg.SurfaceY - list[id].y)] += 1
 		st.collected[id] = true
 		sendBag(player, id)
 	else
@@ -70,15 +89,18 @@ local function collect(player: Player, id: number)
 end
 
 -- Невидимый маркер брошенного мешка с числом мусора (картинку рисует клиент по атрибутам). Мешок личный: видит и берёт только владелец (Owner).
-local function newMarker(count: number, cf: CFrame, owner: Player): Part
+local function newMarker(levels: { number }, cf: CFrame, owner: Player): Part
 	local marker = Instance.new("Part")
 	marker.Name = "DroppedBag"
 	marker.Size = Vector3.new(2.4, 2.4, 2.4)
 	marker.Transparency = 1
 	marker.Anchored, marker.CanCollide = true, false
 	marker.CFrame = cf
-	marker:SetAttribute("Count", count)
-	marker:SetAttribute("Size", lootCfg.BagSize)
+	marker:SetAttribute("Count", sum(levels))
+	marker:SetAttribute("Size", states[owner].capacity)
+	for level, n in levels do
+		marker:SetAttribute("L" .. level, n) -- мусор по уровням глубины: от него зависит, что выпадет из коробки
+	end
 	marker:SetAttribute("Owner", owner.UserId)
 	return marker
 end
@@ -99,11 +121,11 @@ local function addPrompt(marker: Part, enabled: boolean)
 		if not (st and marker.Parent and who.UserId == marker:GetAttribute("Owner")) then
 			return
 		end
-		local taken, held = marker:GetAttribute("Count"), st.bag
+		local taken, held = { marker:GetAttribute("L1") or 0, marker:GetAttribute("L2") or 0, marker:GetAttribute("L3") or 0 }, st.levels
 		local cf = marker.CFrame
 		marker:Destroy()
-		st.bag = taken
-		if held > 0 then
+		st.levels, st.bag = taken, sum(taken)
+		if sum(held) > 0 then
 			local swapped = newMarker(held, cf, who)
 			addPrompt(swapped, true)
 			swapped.Parent = dropped
@@ -122,9 +144,9 @@ local function dropBag(player: Player, power: number?)
 	if not st or not root or os.clock() - (lastDrop[player] or 0) < throwCfg.Cooldown then
 		return
 	end
-	if not Loot.canThrow(st.bag, lootCfg.BagSize) then -- бросить можно только полный мешок
+	if not Loot.canThrow(st.bag, st.capacity) then -- бросить можно только полный мешок
 		lastDrop[player] = os.clock()
-		noteRemote:FireClient(player, ("Мешок ещё не полный: %d из %d"):format(st.bag, lootCfg.BagSize))
+		noteRemote:FireClient(player, ("Мешок ещё не полный: %d из %d"):format(st.bag, st.capacity))
 		return
 	end
 	lastDrop[player] = os.clock()
@@ -153,11 +175,11 @@ local function dropBag(player: Player, power: number?)
 	end
 	local from = root.Position + flat * throwCfg.Hands.forward + Vector3.new(0, throwCfg.Hands.up, 0)
 	local flight = Throw.flightTime(throwCfg, dist)
-	local count = st.bag
-	st.bag = 0
+	local count, levels = st.bag, st.levels
+	st.bag, st.levels = 0, { 0, 0, 0 }
 	sendBag(player, nil)
 
-	local marker = newMarker(count, CFrame.new(ground + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, root.Orientation.Y / 57.2958, 0), player)
+	local marker = newMarker(levels, CFrame.new(ground + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, root.Orientation.Y / 57.2958, 0), player)
 	marker:SetAttribute("ThrowFrom", from)
 	marker:SetAttribute("ThrowAt", workspace:GetServerTimeNow())
 	marker:SetAttribute("ThrowTime", flight)
@@ -168,7 +190,7 @@ local function dropBag(player: Player, power: number?)
 		marker.Parent = dropped
 		task.delay(flight, function()
 			if player.Parent then
-				Events.BagRecycled:Fire(player, count) -- с этого момента идёт анимация дверцы
+				Events.BagRecycled:Fire(player, count, levels) -- с этого момента идёт анимация дверцы
 			end
 			task.delay(Recycler.CLOSED_AT, marker.Destroy, marker)
 		end)
@@ -195,7 +217,8 @@ function M.Init(remotes: Folder)
 	Actions.debug("fillBag", function(player: Player, n) -- только в Studio: наполнить мешок для проверки
 		local st, count = states[player], Actions.num(n)
 		if st and count then
-			st.bag = math.clamp(math.floor(count), 0, lootCfg.BagSize)
+			st.bag = math.clamp(math.floor(count), 0, st.capacity)
+			st.levels = { st.bag, 0, 0 }
 			sendBag(player, nil)
 		end
 	end)
@@ -210,13 +233,24 @@ function M.Start()
 		lists[p], states[p], lastDrop[p] = nil, nil, nil
 	end)
 	-- мешок переживает выход из игры; собранный мусор зоны не хранится: после входа зона снова полная
-	Profile.provide("bag", function(player)
-		return states[player] and states[player].bag
+	Profile.provide("bagz", function(player)
+		return states[player] and states[player].levels
 	end)
 	Events.ProfileLoaded:Connect(function(player, profile)
 		local st = states[player]
 		if st then
-			st.bag = math.min(lootCfg.BagSize, st.bag + profile.bag) -- прибавляем: игрок мог успеть собрать до загрузки
+			refreshCapacity(player)
+			for level, n in profile.bagz do -- прибавляем: игрок мог успеть собрать до загрузки
+				local add = math.min(n, st.capacity - st.bag)
+				st.levels[level] += add
+				st.bag += add
+			end
+			sendBag(player, nil)
+		end
+	end)
+	Events.StatsChanged:Connect(function(player) -- улучшение куплено: вместимость могла вырасти
+		if states[player] then
+			refreshCapacity(player)
 			sendBag(player, nil)
 		end
 	end)
@@ -227,7 +261,8 @@ function M.Start()
 		end
 		local had = st.bag
 		local lost = Oxygen.lost(oxygenCfg, had)
-		st.bag = had - lost -- потерянное уже собрано (collected): зона не пополняется, мусор конечный
+		st.levels = Economy.removeFromBag(st.levels, lost)
+		st.bag = sum(st.levels) -- потерянное уже собрано (collected): зона не пополняется, мусор конечный
 		sendBag(player, nil)
 		noteRemote:FireClient(player, if lost > 0 then ("Кислород кончился: потеряно %d из %d"):format(lost, had) else "Кислород кончился")
 	end)

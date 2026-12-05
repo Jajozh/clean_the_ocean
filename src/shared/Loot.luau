@@ -150,7 +150,7 @@ function Loot.pickup(cfg, list, state, id, charPos)
 	if state.collected[id] then
 		return false, "collected"
 	end
-	if state.bag >= cfg.BagSize then
+	if state.bag >= (state.capacity or cfg.BagSize) then -- capacity: вместимость мешка игрока с улучшениями
 		return false, "full"
 	end
 	if dist(item, charPos) > cfg.PickupRadius + cfg.PickupSlack then

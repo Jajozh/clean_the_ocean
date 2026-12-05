@@ -1,21 +1,23 @@
--- Переработка мешка: по Events.BagRecycled запускает машину (клиенты играют анимацию дверцы по атрибуту RunAt корпуса), а когда анимация
--- кончается, из машины выкатывается коробка к выходу; владелец открывает её по F. Иногда пусто, иначе выпадает вещь (Events.FindMade).
--- Шанс и состав находки считает чистый Showcase.rollFind; игрок получает короткое уведомление (remote Note).
+-- Переработка мешка: по Events.BagRecycled игрок сразу получает монеты (вместимость × цена мусорки), запускается машина (клиенты играют анимацию дверцы
+-- по атрибуту RunAt корпуса), а когда анимация кончается, из машины выкатывается коробка к выходу; владелец открывает её по F и получает вещи.
+-- Вещи бросаются при переработке по таблице глубины мусора из мешка (Economy), хранятся в коробке и сохраняются вместе с ней (Events.FindMade на каждую).
 -- Коробки (стопка и мешки, ещё идущие в переработку) сохраняются в DataStore: при выходе или кике, закрытии сервера и вскоре после каждого изменения; при входе возвращаются к выходу машины.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
-local lootCfg = require(Shared.Config.Loot)
-local showcaseCfg = require(Shared.Config.Showcase)
-local Showcase = require(Shared.Showcase)
+local Economy = require(Shared.Economy)
+local econ = require(Shared.Economy.Config)
+local Items = require(Shared.Items)
 local Recycler = require(Shared.Recycler)
 local recyclerCfg = require(Shared.Config.Recycler)
 local Events = require(script.Parent.Parent.Events)
 local RecyclerBuilder = require(script.Parent.Parent.builders.RecyclerBuilder)
 local Persist = require(script.Parent.Parent.Persist)
 local CrateSave = require(Shared.CrateSave)
+local Money = require(script.Parent.Money)
+local Profile = require(script.Parent.Profile)
 
 local M = {}
 
@@ -28,7 +30,7 @@ local crates: Folder
 local rng = Random.new()
 
 local stacks: { [Player]: Part } = {} -- коробка игрока у выхода машины: следующие мешки не выкатывают новых коробок, а прибавляются к счёту над ней («x2», «x3»)
-local queues: { [Part]: { number } } = setmetatable({}, { __mode = "k" }) -- размеры мешков, из которых сделаны коробки в стопке (в порядке прихода)
+local queues: { [Part]: { { any } } } = setmetatable({}, { __mode = "k" }) -- вещи коробок в стопке (в порядке прихода): каждая коробка = список записей Items
 
 local function setLabel(box: Part)
 	local gui = box:FindFirstChild("Count")
@@ -39,12 +41,12 @@ local function setLabel(box: Part)
 	end
 end
 
-local pending: { [Player]: { number } } = {} -- мешки, которые сейчас перерабатываются (коробки ещё нет): при выходе игрока они не должны пропасть
+local pending: { [Player]: { { any } } } = {} -- вещи мешков, которые сейчас перерабатываются (коробки ещё нет): при выходе игрока они не должны пропасть
 local loaded: { [Player]: boolean } = {} -- данные игрока прочитаны: только после этого можно писать (иначе пустая запись затёрла бы сохранённое)
 local dirty: { [Player]: boolean } = {}
 
 -- Всё, что сейчас стоит у игрока: стопка коробок и идущие в переработку мешки.
-local function snapshot(player: Player): { number }
+local function snapshot(player: Player): { { any } }
 	local out = {}
 	local box = stacks[player]
 	for _, c in if box and box.Parent then queues[box] else {} do
@@ -79,7 +81,7 @@ end
 -- Одна открытая коробка из стопки: первая по очереди; стопка кончилась, коробка исчезает.
 local function open(player: Player, box: Part)
 	local q = queues[box]
-	local count = table.remove(q, 1)
+	local items = table.remove(q, 1)
 	if #q == 0 then
 		box:Destroy()
 		stacks[player] = nil
@@ -87,15 +89,12 @@ local function open(player: Player, box: Part)
 		setLabel(box)
 	end
 	saveSoon(player)
-	local name, quality = Showcase.rollFind(showcaseCfg, count, lootCfg.BagSize, function()
-		return rng:NextNumber()
-	end)
-	if name then
-		Events.FindMade:Fire(player, name, quality)
-		noteRemote:FireClient(player, "Из коробки: " .. Showcase.label(showcaseCfg, { name = name, q = quality }))
-	else
-		noteRemote:FireClient(player, "Коробка пуста")
+	local labels = {}
+	for _, rec in items do
+		Events.FindMade:Fire(player, rec)
+		table.insert(labels, Items.label(econ, rec))
 	end
+	noteRemote:FireClient(player, if #labels > 0 then "Из коробки: " .. table.concat(labels, ", ") else "Коробка пуста")
 end
 
 -- Подпись над коробкой: сколько коробок в стопке (видна от двух).
@@ -120,8 +119,8 @@ local function addLabel(box: Part)
 	gui.Parent = box
 end
 
--- Коробка у выхода машины: roll = выкатывается по скамье от выхода, иначе сразу стоит на месте (возвращена после входа). counts — мешки в стопке.
-local function spawnBox(player: Player, machine: BasePart, counts: { number }, roll: boolean)
+-- Коробка у выхода машины: roll = выкатывается по скамье от выхода, иначе сразу стоит на месте (возвращена после входа). boxes — вещи коробок в стопке.
+local function spawnBox(player: Player, machine: BasePart, boxes: { { any } }, roll: boolean)
 	local rotation = machine.CFrame - machine.Position
 	local target = CFrame.new(RecyclerBuilder.output(machine) + Vector3.new(0, BOX_SIZE / 2, 0)) * rotation
 	local box = Instance.new("Part")
@@ -132,7 +131,7 @@ local function spawnBox(player: Player, machine: BasePart, counts: { number }, r
 	box.Anchored = true
 	box.CFrame = if roll then CFrame.new(RecyclerBuilder.exit(machine)) * rotation else target
 	box:SetAttribute("Owner", player.UserId)
-	queues[box] = counts
+	queues[box] = boxes
 	stacks[player] = box
 	addLabel(box)
 	setLabel(box)
@@ -161,9 +160,9 @@ local function spawnBox(player: Player, machine: BasePart, counts: { number }, r
 end
 
 -- Мешок переработан: первая коробка выкатывается из машины, а если у игрока уже есть коробка (даже ещё в пути), новая не выезжает: мешок прибавляется к её счёту.
-local function rollOut(player: Player, machine: BasePart, count: number)
+local function rollOut(player: Player, machine: BasePart, loot: { any })
 	local list = pending[player]
-	local i = list and table.find(list, count)
+	local i = list and table.find(list, loot)
 	if i then
 		table.remove(list, i)
 	end
@@ -172,25 +171,44 @@ local function rollOut(player: Player, machine: BasePart, count: number)
 	end
 	local base = stacks[player]
 	if base and base.Parent then
-		table.insert(queues[base], count)
+		table.insert(queues[base], loot)
 		setLabel(base)
 	else
-		spawnBox(player, machine, { count }, true)
+		spawnBox(player, machine, { loot }, true)
 	end
 	saveSoon(player)
 end
 
 -- Запуск: клиенты видят анимацию дверцы по атрибуту RunAt корпуса, через Recycler.duration коробка выкатывается.
-local function run(player: Player, count: number)
+-- Что даёт мешок: монеты (число штук × цена мусорки уровня мешка, с множителем) и вещи по таблице глубины мусора из мешка.
+local function roll(player: Player, count: number, levels: { number })
+	local profile = Profile.get(player)
+	local bagLevel = if profile then profile.up.bag else 0
+	local coins = count * (Economy.trashPrice(econ, bagLevel) or 0) * Money.mult(player)
+	local loot = {}
+	for _ = 1, Economy.itemsForBag(econ, bagLevel, rng:NextNumber()) do
+		local zone = Economy.zoneOfBag(levels, rng:NextNumber())
+		local rarity = Economy.rarityRoll(econ, zone, rng:NextNumber())
+		local item = Items.pick(econ, rarity, rng:NextNumber())
+		table.insert(loot, Items.new(item.key, Economy.qualityRoll(econ, rng:NextNumber())))
+	end
+	return coins, loot
+end
+
+local function run(player: Player, count: number, levels: { number })
 	local machine = RecyclerBuilder.machineFor(player)
 	if not machine then
 		return
 	end
+	local coins, loot = roll(player, count, levels)
+	if Money.add(player, coins) then
+		noteRemote:FireClient(player, ("+%d монет за мешок"):format(coins))
+	end
 	pending[player] = pending[player] or {}
-	table.insert(pending[player], count) -- пока коробки нет, мешок хранится в списке «в переработке»
+	table.insert(pending[player], loot) -- пока коробки нет, вещи хранятся в списке «в переработке»
 	saveSoon(player)
 	machine:SetAttribute("RunAt", workspace:GetServerTimeNow()) -- последним: клиент по его смене начинает показ
-	task.delay(Recycler.duration(recyclerCfg), rollOut, player, machine, count)
+	task.delay(Recycler.duration(recyclerCfg), rollOut, player, machine, loot)
 end
 
 function M.Init(remotes: Folder)
@@ -207,10 +225,10 @@ local function restore(player: Player)
 		warn("[crate] не удалось прочитать коробки игрока " .. player.UserId .. ": запись отключена, чтобы не затереть сохранённое")
 		return
 	end
-	local counts = CrateSave.decode(data)
+	local boxes = CrateSave.decode(data)
 	local deadline = os.clock() + LOAD_WAIT
 	local machine = RecyclerBuilder.machineFor(player)
-	while #counts > 0 and not (machine and machine.Parent) and player.Parent and os.clock() < deadline do
+	while #boxes > 0 and not (machine and machine.Parent) and player.Parent and os.clock() < deadline do
 		task.wait(0.5)
 		machine = RecyclerBuilder.machineFor(player)
 	end
@@ -219,17 +237,17 @@ local function restore(player: Player)
 	end
 	loaded[player] = true
 	saveSoon(player) -- мешки, переработанные за время загрузки, тоже должны попасть в запись
-	if #counts == 0 then
+	if #boxes == 0 then
 		return
 	end
 	local base = stacks[player]
 	if base and base.Parent then -- за время загрузки уже выехала новая коробка: старые прибавляем к ней
-		for _, c in counts do
-			table.insert(queues[base], c)
+		for _, b in boxes do
+			table.insert(queues[base], b)
 		end
 		setLabel(base)
 	elseif machine then
-		spawnBox(player, machine, counts, false)
+		spawnBox(player, machine, boxes, false)
 	else
 		warn("[crate] нет машины для возврата коробок игрока " .. player.UserId)
 		loaded[player] = nil -- не пишем поверх сохранённого
