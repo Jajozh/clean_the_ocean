@@ -20,6 +20,7 @@ local recyclerCfg = require(Shared.Config.Recycler)
 local recyclerAnim = require(Shared.Config.RecyclerAnim)
 local Oxygen = require(Shared.Oxygen)
 local Upgrades = require(Shared.Upgrades)
+local Monetize = require(Shared.Monetize)
 local ProfileData = require(Shared.Profile)
 local Economy = require(Shared.Economy)
 local econ = require(Shared.Economy.Config)
@@ -63,7 +64,7 @@ end
 local function refreshCapacity(player: Player)
 	local st, profile = states[player], Profile.get(player)
 	if st then
-		st.capacity = Economy.bagCapacity(econ, if profile then profile.up.bag else 0)
+		st.capacity = Monetize.bagCapacity(Economy.bagCapacity(econ, if profile then profile.up.bag else 0), player:GetAttribute("Pass_bigbag") == true)
 	end
 end
 

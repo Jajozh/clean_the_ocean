@@ -16,6 +16,7 @@ local Events = require(script.Parent.Parent.Events)
 local RecyclerBuilder = require(script.Parent.Parent.builders.RecyclerBuilder)
 local Persist = require(script.Parent.Parent.Persist)
 local CrateSave = require(Shared.CrateSave)
+local Monetize = require(Shared.Monetize)
 local Money = require(script.Parent.Money)
 local Profile = require(script.Parent.Profile)
 
@@ -186,9 +187,10 @@ local function roll(player: Player, count: number, levels: { number })
 	local bagLevel = if profile then profile.up.bag else 0
 	local coins = count * (Economy.trashPrice(econ, bagLevel) or 0) * Money.mult(player)
 	local loot = {}
+	local luck = Monetize.luckMult(player:GetAttribute("Pass_luck") == true, profile ~= nil and profile.luckUntil > os.time())
 	for _ = 1, Economy.itemsForBag(econ, bagLevel, rng:NextNumber()) do
 		local zone = Economy.zoneOfBag(levels, rng:NextNumber())
-		local rarity = Economy.rarityRoll(econ, zone, rng:NextNumber())
+		local rarity = Economy.rarityRoll(econ, zone, rng:NextNumber(), luck)
 		local item = Items.pick(econ, rarity, rng:NextNumber())
 		table.insert(loot, Items.new(item.key, Economy.qualityRoll(econ, rng:NextNumber())))
 	end

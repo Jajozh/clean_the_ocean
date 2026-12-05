@@ -35,9 +35,32 @@ function Items.itemsForBag(cfg, level: number, roll: number): number
 	return if roll < x - n then n + 1 else n
 end
 
--- Редкость (1..6) по таблице глубины zone (1..3). Нулевые шансы не выбираются.
-function Items.rarityRoll(cfg, zone: number, roll: number): number
-	local chances = cfg.Drop[zone]
+-- Таблица глубины zone с удачей: шансы Epic и выше умножаются на mult, прибавка забирается у Common (не глубже нуля, остальное делится пропорционально).
+function Items.luckChances(cfg, zone: number, mult: number): { number }
+	local out = table.clone(cfg.Drop[zone])
+	if mult <= 1 then
+		return out
+	end
+	local extra = 0
+	for i = 4, #out do
+		local boosted = out[i] * mult
+		extra += boosted - out[i]
+		out[i] = boosted
+	end
+	local take = math.min(extra, out[1])
+	out[1] -= take
+	if take < extra then -- Common кончился: остальное снимаем со всех пропорционально, чтобы сумма осталась 1
+		local scale = 1 / (1 + (extra - take))
+		for i = 1, #out do
+			out[i] *= scale
+		end
+	end
+	return out
+end
+
+-- Редкость (1..6) по таблице глубины zone (1..3); luck > 1 включает удачу. Нулевые шансы не выбираются.
+function Items.rarityRoll(cfg, zone: number, roll: number, luck: number?): number
+	local chances = if luck and luck > 1 then Items.luckChances(cfg, zone, luck) else cfg.Drop[zone]
 	local last = 1
 	for i, p in chances do
 		if p > 0 then

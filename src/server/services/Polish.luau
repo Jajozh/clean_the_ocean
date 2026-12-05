@@ -8,6 +8,7 @@ local econ = require(Shared.Economy.Config)
 local Fmt = require(Shared.Fmt)
 local Geo = require(Shared.Geo)
 local Polish = require(Shared.Polish)
+local Monetize = require(Shared.Monetize)
 local Actions = require(script.Parent.Parent.Actions)
 local Events = require(script.Parent.Parent.Events)
 local PolisherBuilder = require(script.Parent.Parent.builders.PolisherBuilder)
@@ -32,7 +33,7 @@ local function near(player: Player): boolean
 	return Geo.within({ a.X, a.Y, a.Z }, { b.X, b.Y, b.Z }, RADIUS)
 end
 
-local function polish(player: Player, index: number)
+local function polish(player: Player, index: number, sure: boolean?)
 	local p = Profile.get(player)
 	local item = p and p.inv[index]
 	if not item or os.clock() < (busyUntil[player] or 0) then
@@ -43,6 +44,11 @@ local function polish(player: Player, index: number)
 		return
 	end
 	local view = Polish.preview(econ, item)
+	local kind = Monetize.sureKind(item.r)
+	if sure and p.tokens[kind] <= 0 then
+		noteRemote:FireClient(player, "Нет жетонов верной полировки для этой вещи")
+		return
+	end
 	if not view.can then
 		noteRemote:FireClient(player, "Эту вещь больше не полировать")
 		return
@@ -52,7 +58,11 @@ local function polish(player: Player, index: number)
 		return
 	end
 	busyUntil[player] = os.clock() + SECONDS
-	local after = Polish.apply(econ, item, rng:NextNumber())
+	if sure then
+		p.tokens[kind] -= 1
+		player:SetAttribute("Tokens", ("%d,%d,%d"):format(p.tokens.sure1, p.tokens.sure2, p.tokens.sure3))
+	end
+	local after = Polish.apply(econ, item, if sure then 0 else rng:NextNumber()) -- верная полировка: бросок 0 всегда меньше шанса
 	p.inv[index] = { k = item.k, r = item.r, q = after.q, tries = after.tries, ups = after.ups, streak = after.streak }
 	player:SetAttribute("PolishDone", workspace:GetServerTimeNow() + SECONDS) -- окно ждёт этого момента, потом показывает итог
 	Events.StatsChanged:Fire(player) -- Shelf обновит рюкзак и доход
@@ -65,7 +75,7 @@ end
 
 function M.Init(remotes: Folder)
 	noteRemote = remotes.Note
-	Actions.on("polish", polish, { "integer:1" })
+	Actions.on("polish", polish, { "integer:1", "boolean?" })
 end
 
 function M.Start()

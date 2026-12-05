@@ -9,6 +9,7 @@ local Items = require(Shared.Items)
 local econ = require(Shared.Economy.Config)
 local Fmt = require(Shared.Fmt)
 local Polish = require(Shared.Polish)
+local Monetize = require(Shared.Monetize)
 local Remotes = require(Shared.Remotes)
 local Kit = require(script.Parent.Kit)
 
@@ -65,6 +66,17 @@ function M.new(gui: ScreenGui, windows)
 				end
 			end)
 			Kit.icon(b, Kit.COIN, UDim2.fromOffset(32, 32), UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5)).ZIndex = 6
+			-- жетон «верной полировки» нужной группы редкости: попытка со 100% успехом
+			local kinds = { sure1 = 1, sure2 = 2, sure3 = 3 }
+			local kind = Monetize.sureKind(rec.r)
+			local tokens = string.split(player:GetAttribute("Tokens") or "0,0,0", ",")
+			if (tonumber(tokens[kinds[kind]]) or 0) > 0 then
+				Kit.button(side, "Верная полировка (жетонов: " .. tokens[kinds[kind]] .. ")", Kit.COLORS.yellow, UDim2.new(1, -12, 0, 44), UDim2.fromOffset(6, 428), function()
+					if not busy() then
+						act:FireServer("polish", state.selected, true)
+					end
+				end)
+			end
 		else
 			Kit.fitLabel(side, if rec.q == 1 then "Уже «Новый»" else "Полировка закрыта", UDim2.new(1, -12, 0, 40), UDim2.fromOffset(6, 280), 28, Kit.COLORS.grey)
 		end

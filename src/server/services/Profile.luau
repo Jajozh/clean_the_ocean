@@ -24,8 +24,8 @@ local noteRemote: RemoteEvent
 -- Подпись содержимого: равные подписи = нечего сохранять. Ключи таблиц идут в порядке сортировки.
 local function signature(p): string
 	local e = Profile.encode(p)
-	local parts = { e.coins, e.suit, e.own, e.inv, table.concat(e.bagz, ","), table.concat(e.shelf, ",") }
-	for _, tbl in { e.up, e.dex } do
+	local parts = { e.coins, e.suit, e.own, e.inv, table.concat(e.bagz, ","), table.concat(e.shelf, ","), tostring(e.starter), e.luckUntil, table.concat(e.receipts, ",") }
+	for _, tbl in { e.up, e.dex, e.tokens } do
 		local keys = {}
 		for k in tbl do
 			table.insert(keys, k)
@@ -60,10 +60,11 @@ function M.publish(player: Player)
 	end
 end
 
-local function save(player: Player, force: boolean?)
+-- Записать профиль сейчас (force: даже если ничего не менялось). Возвращает, лежит ли актуальная запись в хранилище.
+local function save(player: Player, force: boolean?): boolean
 	local p = profiles[player]
 	if not (p and writable[player]) then
-		return
+		return false
 	end
 	for name, fn in providers do
 		local ok, value = pcall(fn, player)
@@ -78,12 +79,18 @@ local function save(player: Player, force: boolean?)
 	p.bag = total
 	local sig = signature(p)
 	if sig == lastSaved[player] and not force then
-		return
+		return true
 	end
 	p.seen = os.time()
 	if Persist.save(cfg.Store, player.UserId, Profile.encode(p)) then
 		lastSaved[player] = sig
+		return true
 	end
+	return false
+end
+
+M.saveNow = function(player: Player): boolean
+	return save(player, true)
 end
 
 local function load(player: Player)

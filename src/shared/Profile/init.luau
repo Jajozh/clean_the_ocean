@@ -1,11 +1,13 @@
 -- Профиль игрока без Roblox API: значения по умолчанию, проверка записи из DataStore (мусор не ломает сервер и не создаёт деньги), время офлайна.
 -- Поля сессии: v версия, coins монеты, up уровни улучшений (id из Economy.Upgrades), suit уровень костюма, bagz штук мусора в мешке по уровням глубины 1..3 (bag их сумма),
 -- seen время последнего сохранения, inv список вещей (записи Items), own сколько витрин куплено, shelf витрины { item запись или nil, cash касса } (по одной на купленную),
--- dex коллекция: ключ вещи → лучшее качество, когда-либо выпавшее.
+-- dex коллекция: ключ вещи → лучшее качество, когда-либо выпавшее, receipts последние чеки покупок, starter куплен ли стартовый набор,
+-- luckUntil до какого времени (секунды Unix) действует зелье удачи, tokens жетоны «верной полировки» sure1..sure3.
 -- В DataStore лежит Profile.encode: вещи и витрины строками. Что не хранится: собранный мусор зоны (после входа зона снова полная), мешок в полёте.
 local cfg = require("@self/Config")
 local Economy = require("./Economy")
 local Items = require("./Items")
+local Monetize = require("./Monetize/Config")
 
 local Profile = {}
 
@@ -27,7 +29,7 @@ function Profile.default(econ)
 	for i = 1, econ.Showcases.Free do
 		shelf[i] = { cash = 0 }
 	end
-	return { v = cfg.Version, coins = 0, up = up, suit = 0, bag = 0, bagz = { 0, 0, 0 }, seen = 0, inv = {}, own = econ.Showcases.Free, shelf = shelf, dex = {} }
+	return { v = cfg.Version, coins = 0, up = up, suit = 0, bag = 0, bagz = { 0, 0, 0 }, seen = 0, inv = {}, own = econ.Showcases.Free, shelf = shelf, dex = {}, receipts = {}, starter = false, luckUntil = 0, tokens = { sure1 = 0, sure2 = 0, sure3 = 0 } }
 end
 
 -- Мешок по уровням: целые, в сумме не больше вместимости (лишнее срезается с самой глубокой кучи).
@@ -99,6 +101,20 @@ function Profile.sanitize(econ, raw: any)
 	p.own = int(raw.own, econ.Showcases.Free, econ.Showcases.Count * econ.Floors.Max)
 	p.shelf = sanitizeShelf(econ, raw.shelf, p.own)
 	p.dex = sanitizeDex(raw.dex)
+	p.receipts = {}
+	if typeof(raw.receipts) == "table" then
+		for _, id in raw.receipts do
+			if typeof(id) == "string" and #id <= 64 and #p.receipts < Monetize.MaxReceipts then
+				table.insert(p.receipts, id)
+			end
+		end
+	end
+	p.starter = raw.starter == true
+	p.luckUntil = int(raw.luckUntil, 0, cfg.MaxSeen)
+	local tokens = if typeof(raw.tokens) == "table" then raw.tokens else {}
+	for kind in p.tokens do
+		p.tokens[kind] = int(tokens[kind], 0, 99)
+	end
 	return p, true
 end
 
@@ -119,6 +135,10 @@ function Profile.encode(p)
 		own = p.own,
 		shelf = shelf,
 		dex = table.clone(p.dex),
+		receipts = table.clone(p.receipts),
+		starter = p.starter,
+		luckUntil = p.luckUntil,
+		tokens = table.clone(p.tokens),
 	}
 end
 

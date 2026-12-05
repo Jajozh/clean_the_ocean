@@ -103,6 +103,26 @@ test("profile: showcases owned never fewer than the free ones and never more tha
 	assert(Profile.sanitize(econ, { own = 99 }).own == econ.Showcases.Count * econ.Floors.Max)
 end)
 
+test("profile: purchases survive a save: receipts, starter pack, luck potion and polish tokens", function()
+	local p = Profile.default(econ)
+	assert(#p.receipts == 0 and p.starter == false and p.luckUntil == 0 and p.tokens.sure1 == 0 and p.tokens.sure2 == 0 and p.tokens.sure3 == 0)
+	p.receipts, p.starter, p.luckUntil, p.tokens = { "r1", "r2" }, true, 1800000000, { sure1 = 2, sure2 = 0, sure3 = 1 }
+	local back = Profile.sanitize(econ, Profile.encode(p))
+	assert(#back.receipts == 2 and back.receipts[2] == "r2" and back.starter == true and back.luckUntil == 1800000000)
+	assert(back.tokens.sure1 == 2 and back.tokens.sure3 == 1)
+end)
+
+test("profile: junk purchases are cleaned, tokens and receipts are capped", function()
+	local back = Profile.sanitize(econ, { receipts = { "ok", 5, {}, string.rep("x", 200) }, starter = "yes", luckUntil = -5, tokens = { sure1 = -3, sure2 = 1e9, sure3 = "много", other = 5 } })
+	assert(#back.receipts == 1 and back.receipts[1] == "ok" and back.starter == false and back.luckUntil == 0)
+	assert(back.tokens.sure1 == 0 and back.tokens.sure2 == 99 and back.tokens.sure3 == 0 and back.tokens.other == nil)
+	local many = {}
+	for i = 1, 300 do
+		many[i] = "r" .. i
+	end
+	assert(#Profile.sanitize(econ, { receipts = many }).receipts == require("../src/shared/Monetize/Config").MaxReceipts)
+end)
+
 test("profile: unknown keys are dropped", function()
 	local p = Profile.sanitize(econ, { coins = 5, hacked = 1e9, up = { tank = 1, wings = 5 } })
 	assert(p.hacked == nil and p.up.wings == nil and p.coins == 5)

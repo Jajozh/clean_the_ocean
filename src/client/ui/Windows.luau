@@ -9,6 +9,7 @@ local Backpack = require(script.Parent.Backpack)
 local Upgrades = require(script.Parent.Upgrades)
 local PolishWindow = require(script.Parent.Polish)
 local Index = require(script.Parent.Index)
+local Passes = require(script.Parent.Passes)
 local UiHud = require(script.Parent.UiHud)
 
 local M = {}
@@ -44,6 +45,7 @@ function M.start()
 	windows.register("upgrades", Upgrades.new(gui, windows))
 	windows.register("polish", PolishWindow.new(gui, windows))
 	windows.register("index", Index.new(gui, windows))
+	windows.register("passes", Passes.new(gui, windows))
 	UiHud.new(gui, windows)
 
 	Remotes.get():WaitForChild("Open").OnClientEvent:Connect(function(kind: string)
