@@ -19,6 +19,11 @@ test("oxygen: drains under water, refills above, clamped to 0..max", function()
 	assert(Oxygen.step(cfg, 10, 1, false) == 10 + cfg.Refill)
 end)
 
+test("oxygen: the cold depth drains 1.5 times faster", function()
+	assert(Oxygen.step(cfg, 30, 10, true, 0, 1.5) == 30 - 10 * 1.5)
+	assert(Oxygen.step(cfg, 30, 10, false, 0, 1.5) == 30, "above water the multiplier is not used")
+end)
+
 test("oxygen: upgrade bonus raises the cap and a larger tank lasts longer", function()
 	assert(Oxygen.max(cfg, 0) == cfg.Max)
 	assert(Oxygen.max(cfg, 0.5) == cfg.Max * 1.5)

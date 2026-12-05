@@ -26,7 +26,7 @@ return {
 	-- Завеса: чёрные плиты каждые Step студов (4 = 1 м) до Bottom, шириной Size вокруг центра. Сверху вниз глубже = темнее.
 	Veil = { Step = 1, Bottom = 325, X0 = -132, X1 = 132, Z0 = -20, Z1 = 950 }, -- плиты только над южной зоной сбора (не над океаном вокруг острова: иначе он темнеет)
 	-- PROTOTYPE: фонарь на голове. Key = имя Enum.KeyCode.
-	-- Levels[n] выбирается атрибутом игрока FlashlightLevel (по умолчанию 1).
+	-- Базовые яркость и угол (уровень 0); радиус и рост яркости по уровню улучшения «Фонарик» считает Flashlight.client из Economy.
 	Flashlight = {
 		Key = "F",
 		Levels = { { Range = 140, Brightness = 4, Angle = 40 }, { Range = 280, Brightness = 8, Angle = 42 }, { Range = 420, Brightness = 12, Angle = 45 } },

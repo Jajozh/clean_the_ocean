@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared").Remotes)
 local Backpack = require(script.Parent.Backpack)
+local Upgrades = require(script.Parent.Upgrades)
 local UiHud = require(script.Parent.UiHud)
 
 local M = {}
@@ -38,6 +39,7 @@ function M.start()
 		windows[name] = w
 		wins[name] = w
 	end
+	windows.register("upgrades", Upgrades.new(gui, windows))
 	UiHud.new(gui, windows)
 
 	Remotes.get():WaitForChild("Open").OnClientEvent:Connect(function(kind: string)

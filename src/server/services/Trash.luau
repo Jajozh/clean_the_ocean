@@ -19,6 +19,8 @@ local Recycler = require(Shared.Recycler)
 local recyclerCfg = require(Shared.Config.Recycler)
 local recyclerAnim = require(Shared.Config.RecyclerAnim)
 local Oxygen = require(Shared.Oxygen)
+local Upgrades = require(Shared.Upgrades)
+local ProfileData = require(Shared.Profile)
 local Economy = require(Shared.Economy)
 local econ = require(Shared.Economy.Config)
 local oxygenCfg = require(Shared.Oxygen.Config)
@@ -39,6 +41,8 @@ local dropped: Folder
 local lists = {} -- [Player] = список мусора
 local states = {} -- [Player] = { bag штук, levels штук по уровням глубины 1..3, collected, capacity вместимость мешка }
 local lastDrop = {}
+local lastCollect = {} -- [Player] = os.clock() последнего подбора: перчатки задают паузу между подборами
+local defaults = Upgrades.stats(econ, ProfileData.default(econ))
 
 local function sum(levels: { number }): number
 	local n = 0
@@ -71,18 +75,38 @@ local function onPlayer(player: Player)
 	end)
 end
 
+local function take(player: Player, st, list, id: number)
+	st.bag += 1
+	st.levels[Economy.levelOfDepth(econ, lootCfg.SurfaceY - list[id].y)] += 1
+	st.collected[id] = true
+	sendBag(player, id)
+end
+
+-- Подбор по нажатию: между подборами пауза от перчаток (чуть мягче времени, на лаг); перчатки уровней 4 и 8 берут за раз 2 и 3 штуки (ближайшие к игроку).
 local function collect(player: Player, id: number)
 	local list, st = lists[player], states[player]
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not (list and st and root) then
 		return
 	end
+	local profile = Profile.get(player)
+	local stats = if profile then Upgrades.stats(econ, profile) else defaults
+	if os.clock() - (lastCollect[player] or -10) < stats.pickTime * 0.8 then
+		sendBag(player, nil)
+		return
+	end
 	local p = root.Position
-	if Loot.pickup(lootCfg, list, st, id, { x = p.X, y = p.Y, z = p.Z }) then
-		st.bag += 1
-		st.levels[Economy.levelOfDepth(econ, lootCfg.SurfaceY - list[id].y)] += 1
-		st.collected[id] = true
-		sendBag(player, id)
+	local pos = { x = p.X, y = p.Y, z = p.Z }
+	if Loot.pickup(lootCfg, list, st, id, pos) then
+		lastCollect[player] = os.clock()
+		take(player, st, list, id)
+		for _ = 2, stats.pickCount do
+			local near = Loot.nearest(lootCfg, list, st.collected, pos)
+			if not near or st.bag >= st.capacity then
+				break
+			end
+			take(player, st, list, near.id)
+		end
 	else
 		sendBag(player, nil) -- клиент вернёт предсказанно скрытую деталь
 	end
@@ -230,7 +254,7 @@ function M.Start()
 		onPlayer(p)
 	end
 	Players.PlayerRemoving:Connect(function(p)
-		lists[p], states[p], lastDrop[p] = nil, nil, nil
+		lists[p], states[p], lastDrop[p], lastCollect[p] = nil, nil, nil, nil
 	end)
 	-- мешок переживает выход из игры; собранный мусор зоны не хранится: после входа зона снова полная
 	Profile.provide("bagz", function(player)

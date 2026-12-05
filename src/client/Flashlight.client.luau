@@ -1,6 +1,6 @@
 -- PROTOTYPE: обычный фонарик (SpotLight от головы по взгляду камеры) + взвесь в воде (крошечные Part-ы), которую подсвечивает конус.
 -- Освещение мира от фонаря не зависит: только SpotLight и этот конус. игрока по взгляду камеры (а не вперёд от головы: в плавании тело наклонено, а от камеры в 3-м лице светило бы назад).
--- Клавиша из Config.DepthLight.Flashlight.Key. Состояние в атрибуте игрока FlashlightOn: его меняют клавиша и DebugFlashlight.client.
+-- Клавиша из Config.DepthLight.Flashlight.Key. Состояние в атрибуте игрока FlashlightOn: его меняет клавиша.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,6 +9,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local cfg = require(Shared.Config.DepthLight).Flashlight
 local DepthLight = require(Shared.DepthLight)
+local Economy = require(Shared.Economy)
+local econ = require(Shared.Economy.Config)
 local SURFACE_Y = require(Shared.Config.Loot).SurfaceY
 local player = Players.LocalPlayer
 
@@ -46,8 +48,15 @@ for i = 1, MOTE_COUNT do
 end
 local moteSeeded = false
 
+-- Уровень фонарика (улучшение, атрибут Up_flashlight 0..10): радиус из Economy × RANGE_PER_UNIT студов, яркость и угол растут с уровнем.
+local RANGE_PER_UNIT = 14
 local function applyLevel()
-	local l = cfg.Levels[player:GetAttribute("FlashlightLevel") or 1] or cfg.Levels[1]
+	local level = player:GetAttribute("Up_flashlight") or 0
+	local l = {
+		Range = Economy.upgradeValue(econ, "flashlight", level) * RANGE_PER_UNIT,
+		Brightness = cfg.Levels[1].Brightness + level * 0.8,
+		Angle = cfg.Levels[1].Angle + level * 0.5,
+	}
 	light.Range, light.Brightness, light.Angle = l.Range, l.Brightness, l.Angle
 	local d = DepthLight.dustParams(l.Range)
 	box = d.box
@@ -105,4 +114,4 @@ UserInputService.InputBegan:Connect(function(input)
 end)
 
 player:GetAttributeChangedSignal("FlashlightOn"):Connect(applyOn)
-player:GetAttributeChangedSignal("FlashlightLevel"):Connect(applyLevel)
+player:GetAttributeChangedSignal("Up_flashlight"):Connect(applyLevel)

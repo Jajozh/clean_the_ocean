@@ -10,7 +10,8 @@ local M = {}
 local BUTTONS = {
 	{ "РЮКЗАК", "backpack", Kit.COLORS.blue },
 	{ "ИНДЕКС", "index", Kit.COLORS.purple },
-	{ "МАГАЗИН", "passes", Kit.COLORS.green },
+	{ "УЛУЧШЕНИЯ", "upgrades", Kit.COLORS.green },
+	{ "МАГАЗИН", "passes", Kit.COLORS.yellow },
 }
 
 function M.new(gui: ScreenGui, windows)
@@ -31,10 +32,10 @@ function M.new(gui: ScreenGui, windows)
 	refresh()
 
 	local row = Instance.new("Frame")
-	row.BackgroundTransparency, row.AnchorPoint, row.Position, row.Size = 1, Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(#BUTTONS * 150, 52)
+	row.BackgroundTransparency, row.AnchorPoint, row.Position, row.Size = 1, Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(#BUTTONS * 170, 52)
 	row.Parent = gui
 	for i, b in BUTTONS do
-		Kit.button(row, b[1], b[3], UDim2.fromOffset(140, 50), UDim2.fromOffset((i - 1) * 150, 0), function()
+		Kit.button(row, b[1], b[3], UDim2.fromOffset(160, 50), UDim2.fromOffset((i - 1) * 170, 0), function()
 			if windows[b[2]] then
 				windows.toggle(b[2])
 			end

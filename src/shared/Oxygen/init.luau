@@ -6,9 +6,9 @@ function Oxygen.max(cfg, bonus: number?): number
 	return cfg.Max * (1 + (bonus or 0))
 end
 
--- Новое значение через dt секунд: под водой убывает, над водой растёт, всегда в 0..предел.
-function Oxygen.step(cfg, value: number, dt: number, underwater: boolean, bonus: number?): number
-	local d = if underwater then -cfg.Drain else cfg.Refill
+-- Новое значение через dt секунд: под водой убывает (в drainMult раз быстрее на холодной глубине), над водой растёт, всегда в 0..предел.
+function Oxygen.step(cfg, value: number, dt: number, underwater: boolean, bonus: number?, drainMult: number?): number
+	local d = if underwater then -cfg.Drain * (drainMult or 1) else cfg.Refill
 	return math.clamp(value + d * dt, 0, Oxygen.max(cfg, bonus))
 end
 

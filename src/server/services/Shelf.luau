@@ -17,6 +17,7 @@ local ShowcaseBuilder = require(script.Parent.Parent.builders.ShowcaseBuilder)
 local FloorBuilder = require(script.Parent.Parent.builders.FloorBuilder)
 local RecyclerBuilder = require(script.Parent.Parent.builders.RecyclerBuilder)
 local PolisherBuilder = require(script.Parent.Parent.builders.PolisherBuilder)
+local HubPrompts = require(script.Parent.Parent.builders.HubPrompts)
 local ShelfVisuals = require(script.Parent.Parent.builders.ShelfVisuals)
 local Profile = require(script.Parent.Profile)
 local Money = require(script.Parent.Money)
@@ -29,6 +30,7 @@ local PROTECTED_FROM = 4 -- «Продать всё» не трогает Epic �
 local MAX_SLOTS = econ.Showcases.Count * econ.Floors.Max
 
 local noteRemote: RemoteEvent
+local openRemote: RemoteEvent
 local shown: { [Player]: { [number]: string } } = {} -- что стоит на подиумах: строки записей, чтобы не пересоздавать модель без нужды
 
 local function capMult(player: Player): number
@@ -258,6 +260,7 @@ end
 
 function M.Init(remotes: Folder)
 	noteRemote = remotes.Note
+	openRemote = remotes.Open
 	Actions.on("place", place, { "integer:1", "integer:1" })
 	Actions.on("take", take, { "integer:1" })
 	Actions.on("sell", sell, { "integer:1" })
@@ -281,6 +284,7 @@ function M.Start()
 		ShowcaseBuilder.build()
 		RecyclerBuilder.build()
 		PolisherBuilder.build()
+		HubPrompts.build(openRemote)
 	end)
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
 	Events.FindMade:Connect(onFind)
