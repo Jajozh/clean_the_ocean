@@ -8,6 +8,7 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared").Remotes)
 local Backpack = require(script.Parent.Backpack)
 local Upgrades = require(script.Parent.Upgrades)
 local PolishWindow = require(script.Parent.Polish)
+local Index = require(script.Parent.Index)
 local UiHud = require(script.Parent.UiHud)
 
 local M = {}
@@ -42,6 +43,7 @@ function M.start()
 	end
 	windows.register("upgrades", Upgrades.new(gui, windows))
 	windows.register("polish", PolishWindow.new(gui, windows))
+	windows.register("index", Index.new(gui, windows))
 	UiHud.new(gui, windows)
 
 	Remotes.get():WaitForChild("Open").OnClientEvent:Connect(function(kind: string)

@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage.Shared
 local Economy = require(Shared.Economy)
 local econ = require(Shared.Economy.Config)
 local Items = require(Shared.Items)
+local Collection = require(Shared.Collection)
 local Geo = require(Shared.Geo)
 local ShelfLogic = require(Shared.Shelf)
 local Actions = require(script.Parent.Parent.Actions)
@@ -32,6 +33,12 @@ local MAX_SLOTS = econ.Showcases.Count * econ.Floors.Max
 local noteRemote: RemoteEvent
 local openRemote: RemoteEvent
 local shown: { [Player]: { [number]: string } } = {} -- что стоит на подиумах: строки записей, чтобы не пересоздавать модель без нужды
+
+-- Множитель дохода витрин: геймпасс «×2 монеты» и прибавка за собранные редкости коллекции.
+local function incomeMult(player: Player): number
+	local p = Profile.get(player)
+	return Money.mult(player) * (1 + (if p then Collection.bonus(econ, p.dex) else 0))
+end
 
 local function capMult(player: Player): number
 	return if player:GetAttribute("Pass_night") then 3 else 1 -- «Ночная смена»: касса на 6 часов вместо 2
@@ -57,7 +64,7 @@ local function publish(player: Player)
 	player:SetAttribute("Shelf", table.concat(shelf, ",")) -- вещи на витринах по порядку, пустое место = пустая строка
 	player:SetAttribute("Inventory", Items.encodeList(p.inv))
 	player:SetAttribute("Own", p.own)
-	player:SetAttribute("Income", ShelfLogic.totalIncome(econ, p.shelf, Money.mult(player)))
+	player:SetAttribute("Income", ShelfLogic.totalIncome(econ, p.shelf, incomeMult(player)))
 	player:SetAttribute("Dex", table.concat(dex, ","))
 	Profile.publish(player)
 end
@@ -70,7 +77,7 @@ local function view(player: Player, p, k: number)
 		return {
 			state = "owned",
 			item = slot.item,
-			income = income * Money.mult(player),
+			income = income * incomeMult(player),
 			cash = slot.cash,
 			cap = Economy.cashCap(econ, income) * capMult(player),
 		}
@@ -236,7 +243,7 @@ local function step(dt: number)
 	for _, player in Players:GetPlayers() do
 		local p = Profile.get(player)
 		if p then
-			ShelfLogic.tick(econ, p.shelf, dt, Money.mult(player), capMult(player))
+			ShelfLogic.tick(econ, p.shelf, dt, incomeMult(player), capMult(player))
 			if player:GetAttribute("Pass_auto") then -- «Авто-касса»: монеты зачисляются сами
 				ShelfLogic.collectAll(p)
 				Profile.publish(player)
