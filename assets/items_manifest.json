@@ -1,0 +1,361 @@
+{
+ "icons": {
+  "common/comb": "rbxassetid://82554415215666",
+  "common/nail": "rbxassetid://111275197291455",
+  "common/paperclip": "rbxassetid://123887702855548",
+  "common/spoon": "rbxassetid://123141880964552",
+  "common/tennis_ball": "rbxassetid://77837385268450",
+  "uncommon/compass": "rbxassetid://112943820690684",
+  "uncommon/duck": "rbxassetid://82345893933733",
+  "uncommon/glasses": "rbxassetid://127160556447464",
+  "uncommon/lamp": "rbxassetid://115278777086058",
+  "uncommon/life_preserver": "rbxassetid://71241717242275",
+  "rare/anchor": "rbxassetid://86516932030174",
+  "rare/book": "rbxassetid://127755145615182",
+  "rare/photo_camera": "rbxassetid://93701072349284",
+  "rare/tube": "rbxassetid://130657305695769",
+  "rare/watch": "rbxassetid://81465653474586",
+  "epic/pearl": "rbxassetid://96558989959928",
+  "epic/staff": "rbxassetid://131456193671415",
+  "epic/sunburst_mask": "rbxassetid://83988756317281",
+  "epic/theheartsea": "rbxassetid://98686316112231",
+  "epic/coin_trident": "rbxassetid://75805549507312",
+  "legendary/crown": "rbxassetid://82825692627234",
+  "legendary/ring": "rbxassetid://87636133371679",
+  "legendary/scroll": "rbxassetid://88429256947133",
+  "legendary/sword": "rbxassetid://104868050517158",
+  "legendary/trident": "rbxassetid://71131750221352",
+  "myth/egg": "rbxassetid://124320865673391",
+  "myth/eye_cthulhu": "rbxassetid://72759136219250",
+  "myth/key_of_atlantis": "rbxassetid://77019785926166",
+  "myth/moon": "rbxassetid://113924397870073",
+  "myth/phoenix_feather": "rbxassetid://93923564916019"
+ },
+ "models": {
+  "common/comb": {
+   "1": {
+    "mesh": "rbxassetid://76023401556711",
+    "color": "rbxassetid://123175884772966",
+    "size": [
+     192.0,
+     72.0,
+     8.0
+    ]
+   }
+  },
+  "common/nail": {
+   "1": {
+    "mesh": "rbxassetid://130064128377712",
+    "color": "rbxassetid://87166102052825",
+    "size": [
+     60.0,
+     190.0,
+     60.0
+    ]
+   }
+  },
+  "common/paperclip": {
+   "1": {
+    "mesh": "rbxassetid://128658730777132",
+    "color": "rbxassetid://101627325157266",
+    "size": [
+     64.8,
+     190.35,
+     12.15
+    ]
+   }
+  },
+  "common/spoon": {
+   "1": {
+    "mesh": "rbxassetid://113144468163995",
+    "color": "rbxassetid://79930250161814",
+    "size": [
+     64.0,
+     188.0,
+     24.0
+    ]
+   }
+  },
+  "common/tennis_ball": {
+   "1": {
+    "mesh": "rbxassetid://125142110132236",
+    "color": "rbxassetid://84817497321026",
+    "size": [
+     120.0,
+     120.0,
+     120.0
+    ]
+   }
+  },
+  "uncommon/duck": {
+   "1": {
+    "mesh": "rbxassetid://135649384781078",
+    "color": "rbxassetid://135275675159641",
+    "size": [
+     167.717,
+     190.292,
+     182.538
+    ]
+   }
+  },
+  "uncommon/lamp": {
+   "1": {
+    "mesh": "rbxassetid://78697550095904",
+    "color": "rbxassetid://77935184236750",
+    "size": [
+     82.488,
+     190.187,
+     81.25
+    ]
+   }
+  },
+  "uncommon/life_preserver": {
+   "1": {
+    "mesh": "rbxassetid://128142036313502",
+    "color": "rbxassetid://109338880837841",
+    "size": [
+     94.678,
+     95.068,
+     26.025
+    ]
+   }
+  },
+  "uncommon/glasses": {
+   "1": {
+    "mesh": "rbxassetid://103109359548061",
+    "color": "rbxassetid://123964785705832",
+    "size": [
+     190.723,
+     63.965,
+     147.266
+    ]
+   }
+  },
+  "rare/anchor": {
+   "1": {
+    "mesh": "rbxassetid://105481281637066",
+    "color": "rbxassetid://113295527367072",
+    "size": [
+     159.478,
+     190.326,
+     47.709
+    ]
+   }
+  },
+  "rare/book": {
+   "1": {
+    "mesh": "rbxassetid://88831565340220",
+    "color": "rbxassetid://125025756856169",
+    "size": [
+     127.101,
+     190.256,
+     61.999
+    ]
+   }
+  },
+  "rare/photo_camera": {
+   "1": {
+    "mesh": "rbxassetid://130398590051224",
+    "color": "rbxassetid://84945637128952",
+    "size": [
+     190.252,
+     129.915,
+     93.667
+    ]
+   }
+  },
+  "rare/tube": {
+   "1": {
+    "mesh": "rbxassetid://73364193268744",
+    "color": "rbxassetid://107055354162439",
+    "size": [
+     189.242,
+     75.096,
+     75.096
+    ]
+   }
+  },
+  "rare/watch": {
+   "1": {
+    "mesh": "rbxassetid://109773188147100",
+    "color": "rbxassetid://86827400708765",
+    "size": [
+     98.913,
+     190.159,
+     117.858
+    ]
+   }
+  },
+  "epic/coin_trident": {
+   "1": {
+    "mesh": "rbxassetid://79536436066728",
+    "color": "rbxassetid://75158214101212",
+    "size": [
+     190.084,
+     189.847,
+     23.221
+    ]
+   }
+  },
+  "epic/pearl": {
+   "1": {
+    "mesh": "rbxassetid://85955426588392",
+    "color": "rbxassetid://94481849254499",
+    "size": [
+     95.02,
+     95.312,
+     95.557
+    ]
+   }
+  },
+  "epic/staff": {
+   "1": {
+    "mesh": "rbxassetid://131711450962471",
+    "color": "rbxassetid://113998875763254",
+    "size": [
+     56.738,
+     190.332,
+     14.355
+    ]
+   }
+  },
+  "epic/sunburst_mask": {
+   "1": {
+    "mesh": "rbxassetid://121103382892426",
+    "color": "rbxassetid://95417132949467",
+    "size": [
+     166.041,
+     190.087,
+     78.638
+    ]
+   }
+  },
+  "epic/theheartsea": {
+   "1": {
+    "mesh": "rbxassetid://137629051369973",
+    "color": "rbxassetid://124944459136378",
+    "size": [
+     93.896,
+     95.02,
+     39.746
+    ]
+   }
+  },
+  "legendary/crown": {
+   "1": {
+    "mesh": "rbxassetid://102412918669331",
+    "color": "rbxassetid://98148716501645",
+    "size": [
+     183.915,
+     121.978,
+     190.229
+    ]
+   }
+  },
+  "legendary/ring": {
+   "1": {
+    "mesh": "rbxassetid://101975962009393",
+    "color": "rbxassetid://139771192645240",
+    "size": [
+     172.896,
+     100.616,
+     190.256
+    ]
+   }
+  },
+  "legendary/scroll": {
+   "1": {
+    "mesh": "rbxassetid://73667058341849",
+    "color": "rbxassetid://115584843311333",
+    "size": [
+     191.504,
+     68.555,
+     56.445
+    ]
+   }
+  },
+  "legendary/sword": {
+   "1": {
+    "mesh": "rbxassetid://135162597936809",
+    "color": "rbxassetid://133449314368726",
+    "size": [
+     57.812,
+     190.039,
+     15.137
+    ]
+   }
+  },
+  "legendary/trident": {
+   "1": {
+    "mesh": "rbxassetid://119729962046119",
+    "color": "rbxassetid://72354483231822",
+    "size": [
+     60.449,
+     190.137,
+     18.945
+    ]
+   }
+  },
+  "myth/egg": {
+   "1": {
+    "mesh": "rbxassetid://98051530787430",
+    "color": "rbxassetid://119220888563238",
+    "size": [
+     61.572,
+     95.215,
+     63.037
+    ]
+   }
+  },
+  "myth/eye_cthulhu": {
+   "1": {
+    "mesh": "rbxassetid://98561814352666",
+    "color": "rbxassetid://82778885000162",
+    "size": [
+     190.244,
+     190.241,
+     190.247
+    ]
+   }
+  },
+  "myth/key_of_atlantis": {
+   "1": {
+    "mesh": "rbxassetid://120778624340773",
+    "color": "rbxassetid://119143519100367",
+    "size": [
+     35.889,
+     95.068,
+     10.498
+    ]
+   }
+  },
+  "myth/moon": {
+   "1": {
+    "mesh": "rbxassetid://131834098881898",
+    "color": "rbxassetid://80701913732165",
+    "size": [
+     139.915,
+     190.25,
+     59.449
+    ]
+   }
+  },
+  "myth/phoenix_feather": {
+   "1": {
+    "mesh": "rbxassetid://102818337738461",
+    "color": "rbxassetid://101994495851653",
+    "size": [
+     61.816,
+     190.332,
+     25.781
+    ]
+   }
+  }
+ },
+ "missing": [
+  "model uncommon/compass: no model folder in source (only icon uploaded)",
+  "models quality 2..5 (2_Dirty,3_Worn,4_Rusty,5_Rotten) for all 29 items: NOT uploaded (phase C skipped, volume ~230 files)",
+  "Normal/Metalness/Roughness maps: not uploaded",
+  "note: mesh size is Studio MeshPart.Size as imported from FBX (about 1 stud per cm, i.e. large); scale down on use. Textures are Image ids resolved from Decal.Texture; mesh imports carry no texture (TextureID empty), apply color via SurfaceAppearance/TextureID"
+ ]
+}

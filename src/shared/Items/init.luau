@@ -36,10 +36,19 @@ function Items.icon(key: string): string?
 	return assets.icons[key]
 end
 
--- Модель вещи качества q: { mesh, color, size } или nil.
+-- Модель вещи качества q: ({ mesh, color, size } или nil, своя ли она). Нет модели этого качества: берётся качество 1, а показ затемняет её (Items.tint).
 function Items.model(key: string, q: number)
 	local byQuality = assets.models[key]
-	return byQuality and (byQuality[q] or byQuality[1])
+	if not byQuality then
+		return nil, false
+	end
+	return byQuality[q] or byQuality[1], byQuality[q] ~= nil
+end
+
+-- Оттенок модели качества q, когда своей модели нет: чем хуже качество, тем темнее и «ржавее» (множитель цвета текстуры, 0..1).
+local TINTS = { { 1, 1, 1 }, { 0.93, 0.92, 0.9 }, { 0.82, 0.78, 0.72 }, { 0.72, 0.6, 0.5 }, { 0.55, 0.5, 0.42 } }
+function Items.tint(q: number): { number }
+	return TINTS[q] or TINTS[1]
 end
 
 function Items.new(key: string, q: number)

@@ -56,7 +56,7 @@ function M.setItem(podium: BasePart, rec)
 		return
 	end
 	local top = podium.Position.Y + podium.Size.Y / 2
-	local model = Items.model(rec.k, rec.q)
+	local model, own = Items.model(rec.k, rec.q)
 	local part: BasePart
 	if model then
 		local key = model.mesh .. model.color
@@ -68,6 +68,10 @@ function M.setItem(podium: BasePart, rec)
 		if tpl then
 			part = tpl:Clone()
 			part.Size = Vector3.new(size[1], size[2], size[3])
+			if not own then -- своей модели этого качества нет: затемняем модель качества 1
+				local t = Items.tint(rec.q)
+				part.Color = Color3.new(t[1], t[2], t[3])
+			end
 		end
 	end
 	if not part then -- модели нет: значок ❌ над подиумом
