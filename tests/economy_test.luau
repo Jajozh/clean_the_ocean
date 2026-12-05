@@ -1,115 +1,155 @@
--- Контракт экономики: рост цен, убывающая удача, офлайн-потолок, детерминизм симуляции, окна контрольных точек.
+-- Экономика по документу Vadim (2026-12-03): числа сверяются с таблицами документа.
+-- Таблицы документа округлены вручную (например 215 вместо 216), поэтому допуск 2%.
 local harness = require("./harness")
-local cfg = require("../src/shared/Config/Economy")
+local cfg = require("../src/shared/Economy/Config")
 local Economy = require("../src/shared/Economy")
 
 local test = harness.test
 
-test("economy: upgrade cost grows 1.3-1.5x per level for endless upgrades", function()
-	for id, u in cfg.Upgrades do
-		for n = 0, 29 do
-			local a, b = Economy.upgradeCost(cfg, id, n), Economy.upgradeCost(cfg, id, n + 1)
-			assert(b > a, id .. " cost does not grow at level " .. n)
-			local r = b / a
-			assert(r >= 1.3 and r <= 1.5, ("%s growth %.3f at level %d"):format(id, r, n))
-		end
-		assert(Economy.upgradeCost(cfg, id, 0) == u.base)
+local function near(actual: number, expected: number, tol: number?)
+	local t = tol or 0.02
+	assert(math.abs(actual - expected) <= expected * t, ("%s is not within %.0f%% of %s"):format(actual, t * 100, expected))
+end
+
+test("economy: six rarities, five qualities, quality chances sum to 100%", function()
+	assert(#cfg.Rarities == 6 and cfg.Rarities[1] == "common" and cfg.Rarities[6] == "mythic")
+	assert(#cfg.Quality.K == 5 and #cfg.Quality.Chance == 5)
+	local sum = 0
+	for _, c in cfg.Quality.Chance do
+		sum += c
 	end
+	near(sum, 1, 1e-9)
 end)
 
-test("economy: luck is diminishing and below 1", function()
-	local prev, prevGain = 0, math.huge
-	for raw = 10, 1000, 10 do
-		local l = Economy.luck(cfg, raw)
-		assert(l > prev and l < 1, "luck not increasing or >= 1 at " .. raw)
-		local gain = l - prev
-		assert(gain < prevGain + 1e-12, "luck gain is not diminishing at " .. raw)
-		prev, prevGain = l, gain
-	end
-	assert(Economy.luck(cfg, 0) == 0)
-end)
-
-test("economy: offline income is capped", function()
-	local rate = 100
-	local cap = rate * cfg.Player.OfflineCapHours * 60
-	assert(Economy.offlineIncome(cfg, rate, 60) == rate * 60)
-	assert(Economy.offlineIncome(cfg, rate, cfg.Player.OfflineCapHours * 60) == cap)
-	assert(Economy.offlineIncome(cfg, rate, 100000) == cap)
-	assert(Economy.offlineIncome(cfg, rate, 0) == 0)
-end)
-
-test("economy: item income grows with rarity and quality", function()
-	for r = 1, #cfg.Rarity do
-		for q = 1, #cfg.Quality.mult - 1 do
-			assert(Economy.itemIncome(cfg, r, q + 1) > Economy.itemIncome(cfg, r, q))
-		end
-		if r > 1 then
-			assert(Economy.itemIncome(cfg, r, 1) > Economy.itemIncome(cfg, r - 1, 1))
+test("economy: showcase income = rarity base x quality (table of the document)", function()
+	local doc = {
+		{ 30, 24, 18, 14, 10 },
+		{ 90, 72, 54, 40, 30 },
+		{ 270, 215, 160, 120, 89 },
+		{ 800, 640, 480, 360, 265 },
+		{ 2400, 1920, 1440, 1080, 790 },
+		{ 7200, 5760, 4320, 3240, 2380 },
+	}
+	for r = 1, 6 do
+		for q = 1, 5 do
+			near(Economy.itemIncome(cfg, r, q), doc[r][q], 0.05)
 		end
 	end
-	assert(Economy.itemIncome(cfg, 3, 5) > Economy.itemIncome(cfg, 3, 1))
+	assert(Economy.itemIncome(cfg, 2, 5) >= Economy.itemIncome(cfg, 1, 1) * 0.98, "worst of a rarity is not below the best of the one under it")
 end)
 
-test("economy: expected polish cost rises with level", function()
-	local prev = 0
-	for lvl = 2, #cfg.Quality.mult do
-		local c = Economy.polishExpectedCost(cfg, lvl)
-		assert(c > prev, "expected cost does not rise at level " .. lvl)
-		prev = c
+test("economy: selling = 10 minutes of the item income", function()
+	assert(Economy.sellPrice(cfg, 1, 1) == 300)
+	assert(Economy.sellPrice(cfg, 3, 1) == 2700)
+	assert(Economy.sellPrice(cfg, 6, 1) == 72000)
+	near(Economy.sellPrice(cfg, 3, 3), 1620)
+	near(Economy.sellPrice(cfg, 4, 5), 2640, 0.03)
+end)
+
+test("economy: bag levels give capacity x trash price coins (table of the document)", function()
+	local coins = { 250, 390, 576, 860, 1300, 1922, 2850, 4140, 6048, 8840, 12300 }
+	for level = 0, 10 do
+		assert(Economy.bagCoins(cfg, level) == coins[level + 1], "bag coins at level " .. level)
 	end
-	assert(Economy.polishExpectedCost(cfg, 1) == 0)
+	assert(Economy.bagCapacity(cfg, 0) == 25 and Economy.bagCapacity(cfg, 10) == 150)
+	assert(Economy.trashPrice(cfg, 0) == 10 and Economy.trashPrice(cfg, 10) == 82)
 end)
 
-test("economy: simulation is deterministic", function()
-	local a, b = Economy.simulate(cfg), Economy.simulate(cfg)
-	assert(a.totalMinutes == b.totalMinutes and a.stuckMinutes == b.stuckMinutes)
-	for _, m in cfg.Milestones do
-		assert(a.milestones[m.id] == b.milestones[m.id], "milestone differs: " .. m.id)
+test("economy: items per bag, the fractional part is a chance of one more", function()
+	assert(Economy.bagItems(cfg, 0) == 1 and Economy.bagItems(cfg, 10) == 2.5)
+	assert(Economy.itemsForBag(cfg, 0, 0.99) == 1, "first bag always gives exactly one")
+	assert(Economy.itemsForBag(cfg, 1, 0.05) == 2 and Economy.itemsForBag(cfg, 1, 0.5) == 1, "1.1 = one plus a 10% second")
+	assert(Economy.itemsForBag(cfg, 10, 0.3) == 3 and Economy.itemsForBag(cfg, 10, 0.7) == 2, "2.5 = two plus a 50% third")
+end)
+
+test("economy: upgrade values and prices (tables of the document)", function()
+	assert(Economy.upgradeValue(cfg, "tank", 0) == 30 and Economy.upgradeValue(cfg, "tank", 10) == 160)
+	assert(Economy.upgradeValue(cfg, "fins", 0) == 12 and Economy.upgradeValue(cfg, "fins", 10) == 32)
+	assert(Economy.upgradeValue(cfg, "gloves", 4) == 2 and Economy.upgradeValue(cfg, "gloves", 8) == 3, "gloves take 2 then 3 pieces at levels 4 and 8")
+	assert(Economy.upgradeValue(cfg, "flashlight", 10) == 60)
+	assert(Economy.upgradeCost(cfg, "tank", 1) == 200 and Economy.upgradeCost(cfg, "bag", 1) == 250, "first level is about one bag")
+	assert(Economy.upgradeCost(cfg, "bag", 10) == 930000)
+	assert(Economy.upgradeCost(cfg, "tank", 11) == nil and Economy.upgradeCost(cfg, "tank", 0) == nil, "no price outside levels 1..10")
+end)
+
+test("economy: from level 2 an upgrade costs B x 2.2^(n-2)", function()
+	local base = { fins = 1200, tank = 1400, bag = 1700, gloves = 1400, flashlight = 2500 }
+	for id, b in base do
+		for n = 2, 10 do
+			near(Economy.upgradeCost(cfg, id, n), b * 2.2 ^ (n - 2), 0.06)
+		end
 	end
 end)
 
-local r = Economy.simulate(cfg)
-
-test("economy: trash is finite, a zone never yields more than Zone.TrashCount", function()
-	assert(cfg.Zone.TrashCount == 1500)
-	for z = 1, cfg.Zone.Count do
-		assert(r.collected[z] <= cfg.Zone.TrashCount + 1e-9, "zone " .. z .. " collected " .. r.collected[z])
-		assert(r.collected[z] > 0, "zone " .. z .. " never visited")
+test("economy: suit prices and what depth each level opens", function()
+	local price = { 1500, 4000, 20000, 60000, 150000, 500000, 1300000, 3500000 }
+	for level = 1, 8 do
+		assert(Economy.suitCost(cfg, level) == price[level])
 	end
-	assert(r.milestones.zone1_cleared and r.milestones.zone2_cleared, "zones are not cleared")
+	assert(Economy.suitCost(cfg, 9) == nil)
+	assert(Economy.drainMult(cfg, 0, 1) == 1, "zone 1 needs no suit")
+	assert(Economy.drainMult(cfg, 1, 2) == nil, "suit 1 stops at the cold wall of zone 2")
+	assert(Economy.drainMult(cfg, 2, 2) == 1.5 and Economy.drainMult(cfg, 3, 2) == 1.5, "oxygen drains 1.5x between the min and the comfortable level")
+	assert(Economy.drainMult(cfg, 4, 2) == 1, "suit 4 makes zone 2 comfortable")
+	assert(Economy.drainMult(cfg, 4, 3) == nil and Economy.drainMult(cfg, 5, 3) == 1.5 and Economy.drainMult(cfg, 7, 3) == 1)
 end)
 
-test("economy: player never gets stuck waiting for suit 2", function()
-	assert(r.stuckMinutes == 0, ("stuck %d min: zone 1 cleared before suit 2 was affordable"):format(r.stuckMinutes))
-	assert(r.milestones.suit_2 <= r.milestones.zone1_cleared, "suit 2 bought after zone 1 was cleared")
+test("economy: suit oxygen bonuses are 5% at levels 1, 3, 6 for their zone and 15% everywhere at level 8", function()
+	assert(Economy.suitOxygenBonus(cfg, 0, 1) == 0)
+	near(Economy.suitOxygenBonus(cfg, 1, 1), 0.05)
+	assert(Economy.suitOxygenBonus(cfg, 1, 2) == 0 and Economy.suitOxygenBonus(cfg, 3, 1) == 0.05)
+	near(Economy.suitOxygenBonus(cfg, 3, 2), 0.05)
+	near(Economy.suitOxygenBonus(cfg, 6, 3), 0.05)
+	near(Economy.suitOxygenBonus(cfg, 8, 1), 0.2)
 end)
 
-test("economy: no money for trash, only showcases and selling spare items", function()
-	assert(r.income.trash == 0)
-	assert(r.income.showcase > 0 and r.income.sell > 0)
-	assert(math.abs(r.income.showcase + r.income.sell - r.income.total) < 1e-6, "unknown income source")
-end)
-
-test("economy: first bag gives a rare item even in zone 1", function()
-	assert(r.firstItemRarity >= 2, "first item rarity " .. tostring(r.firstItemRarity))
-end)
-
-test("economy: sell price is SellMinutes of item income", function()
-	assert(cfg.Player.SellMinutes >= 3 and cfg.Player.SellMinutes <= 10)
-	assert(Economy.sellPrice(cfg, 2, 3) == cfg.Player.SellMinutes * Economy.itemIncome(cfg, 2, 3))
-end)
-
-test("economy: every milestone is reached inside its window, in order", function()
-	local last = 0
-	for _, m in cfg.Milestones do
-		local t = r.milestones[m.id]
-		assert(t ~= nil, "milestone never reached: " .. m.id)
-		assert(t >= m.min and t <= m.max, ("%s at %.1f min, window %d..%d"):format(m.id, t, m.min, m.max))
+test("economy: showcases 1-3 free, 4-8 cost 15k..10M", function()
+	for k = 1, 3 do
+		assert(Economy.showcasePrice(cfg, k) == 0)
 	end
-	local m = r.milestones
-	assert(m.first_showcase <= m.bag_40 + 1e-9 and m.floor_2 <= m.floor_3, "milestones out of order")
-	assert(m.zone1_cleared <= m.zone2_cleared and m.suit_2 <= m.zone2_cleared, "zones out of order")
-	assert(m.floor_2 <= m.all_showcases_filled and m.floor_3 <= m.all_showcases_filled, "floors after full showcases")
+	local price = { 15000, 100000, 500000, 2500000, 10000000 }
+	for k = 4, 8 do
+		assert(Economy.showcasePrice(cfg, k) == price[k - 3])
+	end
+	assert(Economy.showcasePrice(cfg, 9) == nil, "no ninth showcase on this floor")
+end)
+
+test("economy: the till holds 2 hours, offline pays 50% into the same till", function()
+	assert(Economy.cashCap(cfg, 100) == 12000)
+	assert(Economy.offlineCash(cfg, 0, 100, 60) == 3000, "an hour away = half of an hour of income")
+	assert(Economy.offlineCash(cfg, 0, 100, 240) == 12000, "four hours fill the till")
+	assert(Economy.offlineCash(cfg, 0, 100, 10000) == 12000, "never over the limit")
+	assert(Economy.offlineCash(cfg, 11000, 100, 60) == 12000)
+	assert(Economy.offlineCash(cfg, 500, 0, 60) == 500)
+end)
+
+test("economy: drop tables sum to 100% and unlock legendary from zone 2, mythic from zone 3", function()
+	for zone = 1, 3 do
+		local sum = 0
+		for _, c in cfg.Drop[zone] do
+			sum += c
+		end
+		near(sum, 1, 1e-9)
+	end
+	assert(cfg.Drop[1][5] == 0 and cfg.Drop[1][6] == 0 and cfg.Drop[2][6] == 0)
+	assert(cfg.Drop[2][5] > 0 and cfg.Drop[3][6] > 0)
+	assert(Economy.rarityRoll(cfg, 1, 0.0) == 1 and Economy.rarityRoll(cfg, 1, 0.999999) == 4, "zone 1 tops at epic")
+	assert(Economy.rarityRoll(cfg, 3, 0.9999) == 6, "the very end of the zone-3 roll is mythic")
+	assert(Economy.rarityRoll(cfg, 3, 0.0) == 1)
+end)
+
+test("economy: a mixed bag rolls by the zone of a random piece of trash", function()
+	local counts = { 10, 0, 30 }
+	assert(Economy.zoneOfBag(counts, 0.0) == 1 and Economy.zoneOfBag(counts, 0.24) == 1)
+	assert(Economy.zoneOfBag(counts, 0.26) == 3 and Economy.zoneOfBag(counts, 0.999) == 3)
+	assert(Economy.zoneOfBag({ 0, 0, 0 }, 0.5) == 1, "an empty bag does not crash")
+end)
+
+test("economy: quality is a hump, the five items of a rarity are equally likely", function()
+	assert(Economy.qualityRoll(cfg, 0.0) == 1 and Economy.qualityRoll(cfg, 0.04) == 1, "5% brand new")
+	assert(Economy.qualityRoll(cfg, 0.06) == 2 and Economy.qualityRoll(cfg, 0.30) == 3)
+	assert(Economy.qualityRoll(cfg, 0.60) == 4 and Economy.qualityRoll(cfg, 0.95) == 5 and Economy.qualityRoll(cfg, 0.9999) == 5)
+	assert(Economy.itemRoll(0.0) == 1 and Economy.itemRoll(0.19) == 1 and Economy.itemRoll(0.21) == 2 and Economy.itemRoll(0.9999) == 5)
 end)
 
 return true
