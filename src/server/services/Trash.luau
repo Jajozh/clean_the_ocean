@@ -13,6 +13,7 @@ local Cave = require(Shared.Cave)
 local caveCfg = require(Shared.Config.Cave)
 local Actions = require(script.Parent.Parent.Actions)
 local Events = require(script.Parent.Parent.Events)
+local Profile = require(script.Parent.Profile)
 local RecyclerBuilder = require(script.Parent.Parent.builders.RecyclerBuilder)
 local Recycler = require(Shared.Recycler)
 local recyclerCfg = require(Shared.Config.Recycler)
@@ -207,6 +208,17 @@ function M.Start()
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		lists[p], states[p], lastDrop[p] = nil, nil, nil
+	end)
+	-- мешок переживает выход из игры; собранный мусор зоны не хранится: после входа зона снова полная
+	Profile.provide("bag", function(player)
+		return states[player] and states[player].bag
+	end)
+	Events.ProfileLoaded:Connect(function(player, profile)
+		local st = states[player]
+		if st then
+			st.bag = math.min(lootCfg.BagSize, st.bag + profile.bag) -- прибавляем: игрок мог успеть собрать до загрузки
+			sendBag(player, nil)
+		end
 	end)
 	Events.OutOfAir:Connect(function(player)
 		local st = states[player]

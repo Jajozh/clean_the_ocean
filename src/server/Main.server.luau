@@ -17,9 +17,10 @@ end
 -- рельеф и декор в плейсе старее кода (например, у коллеги после пулла) — пересобрать
 require(script.Parent.WorldUpgrade)()
 
--- Bases выдаёт игрокам базы (первым: остальные берут базу по BaseIndex), Trash создаёт состояние игроков, Oxygen считает кислород и выносит на берег (Trash отнимает за это мусор) и объявляет брошенные в машину мешки, Crate делает из них коробки, Showcase хранит находки
+-- Bases выдаёт игрокам базы (первым: остальные берут базу по BaseIndex), Profile грузит и сохраняет прогресс игрока (Trash отдаёт ему мешок), Trash создаёт состояние игроков, Oxygen считает кислород и выносит на берег (Trash отнимает за это мусор) и объявляет брошенные в машину мешки, Crate делает из них коробки, Showcase хранит находки
 local services = {
 	require(script.Parent.services.Bases),
+	require(script.Parent.services.Profile),
 	require(script.Parent.services.Trash),
 	require(script.Parent.services.Oxygen),
 	require(script.Parent.services.Crate),
