@@ -1,5 +1,6 @@
--- Подиумы на базах: меш подиума на каждом слоте Showcase (остров строится заранее, здесь только дорисовка при запуске).
--- Идемпотентно: слот, на котором подиум уже есть, пропускается. У подиума подсказка «Поставить»: меню открывает клиент.
+-- Подиумы и кнопки касс на базах: меш подиума на каждом слоте Showcase, подсказка на кнопке каждого слота ShowcaseButton.
+-- Остров строится заранее, здесь только дорисовка при запуске (идемпотентно). Верхние этажи достраивает FloorBuilder из тех же частей.
+-- Подиум и кнопка несут атрибуты Slot (номер витрины 1..24) и BaseIndex; номер витрины k: этаж (k-1)//8+1, место на этаже (k-1)%8+1.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local cfg = require(ReplicatedStorage.Shared.Config.Showcase)
@@ -8,34 +9,87 @@ local MeshTemplate = require(script.Parent.MeshTemplate)
 
 local M = {}
 
-local function addPrompt(podium: MeshPart)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ObjectText = "Подиум"
-	prompt.ActionText = "Поставить"
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = podium
+M.PER_FLOOR = 8
+
+local function prompt(parent: BasePart, object: string, action: string, key: Enum.KeyCode)
+	local p = parent:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
+	p.ObjectText = object
+	p.ActionText = action
+	p.KeyboardKeyCode = key
+	p.HoldDuration = 0
+	p.MaxActivationDistance = 10
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	return p
+end
+
+-- Подиум номер k на базе baseIndex: подсказка «Поставить/Купить» (текст ставит ShelfVisuals).
+function M.decoratePodium(podium: BasePart, k: number, baseIndex: number)
+	podium:SetAttribute("Slot", k)
+	podium:SetAttribute("BaseIndex", baseIndex)
+	prompt(podium, "Подиум", "Поставить", Enum.KeyCode.F)
+end
+
+-- Кнопка кассы витрины k: по подсказке «Забрать» владелец получает накопленные монеты.
+function M.decorateButton(button: BasePart, k: number, baseIndex: number)
+	button:SetAttribute("Slot", k)
+	button:SetAttribute("BaseIndex", baseIndex)
+	local p = prompt(button, "Касса", "Забрать", Enum.KeyCode.E)
+	p.Enabled = false
+end
+
+local function baseIndexOf(slot: Instance): number
+	return tonumber(string.match(slot.Parent.Name, "%d+")) or 1
 end
 
 function M.build()
 	local tpl = MeshTemplate.load(cfg.Podium.mesh, cfg.Podium.tex, Showcase.podiumSize(cfg))
-	if not tpl then
-		return
-	end
 	for _, slot in MeshTemplate.slots("Showcase") do
-		if not slot:FindFirstChild("Podium") then
-			addPrompt(MeshTemplate.placeOnSlot(slot, tpl, "Podium"))
+		local k = tonumber(string.match(slot.Name, "%d+"))
+		local podium = slot:FindFirstChild("Podium") or (tpl and MeshTemplate.placeOnSlot(slot, tpl, "Podium"))
+		if podium and k then
+			M.decoratePodium(podium, k, baseIndexOf(slot))
+		end
+	end
+	for _, slot in MeshTemplate.slots("ShowcaseButton") do
+		local k = tonumber(string.match(slot.Name, "%d+"))
+		if k then
+			M.decorateButton(slot, k, baseIndexOf(slot))
 		end
 	end
 end
 
--- Подиум базы игрока (слот Showcase1): базу выдаёт services/Bases (атрибут BaseIndex), без неё берётся база 1.
-function M.podiumFor(player: Player): BasePart?
+local function base(player: Player): Instance?
 	local island = workspace:FindFirstChild("Island")
-	local base = island and island:FindFirstChild("Bases") and island.Bases:FindFirstChild("Base" .. (player:GetAttribute("BaseIndex") or 1))
-	local slot = base and base:FindFirstChild("Showcase1")
-	return slot and slot:FindFirstChild("Podium")
+	return island and island:FindFirstChild("Bases") and island.Bases:FindFirstChild("Base" .. (player:GetAttribute("BaseIndex") or 1))
+end
+
+-- Папка с достроенными этажами игрока (создаёт FloorBuilder).
+local function floorFolder(player: Player, floor: number): Instance?
+	local floors = workspace:FindFirstChild("Floors")
+	return floors and floors:FindFirstChild(player.UserId .. "_" .. floor)
+end
+
+-- Подиум и кнопка витрины k игрока (nil, пока этаж не достроен).
+function M.podium(player: Player, k: number): BasePart?
+	local floor, i = (k - 1) // M.PER_FLOOR + 1, (k - 1) % M.PER_FLOOR + 1
+	if floor == 1 then
+		local b = base(player)
+		local slot = b and b:FindFirstChild("Showcase" .. i)
+		return slot and slot:FindFirstChild("Podium")
+	end
+	local folder = floorFolder(player, floor)
+	return folder and folder:FindFirstChild("Podium" .. k)
+end
+
+function M.button(player: Player, k: number): BasePart?
+	local floor, i = (k - 1) // M.PER_FLOOR + 1, (k - 1) % M.PER_FLOOR + 1
+	if floor == 1 then
+		local b = base(player)
+		return b and b:FindFirstChild("Button" .. i)
+	end
+	local folder = floorFolder(player, floor)
+	return folder and folder:FindFirstChild("Button" .. k)
 end
 
 return M
