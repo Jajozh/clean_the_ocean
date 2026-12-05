@@ -50,7 +50,7 @@ def main():
 
     lines = [
         "-- Ассеты вещей: иконки окон и 3D-модели по качеству. Файл собирает tools/gen_item_assets.py из assets/items_manifest.json (загрузка в Roblox); не править руками.",
-        "-- models[key][q] = { mesh, color, size {x,y,z} в студах меша }; у вещи без записи в игре стоит значок ✕.",
+        "-- models[key][q] = { mesh, color, size {x,y,z} в студах меша }; у вещи без записи в игре стоит значок X.",
         "return {",
         "\ticons = {",
     ]
