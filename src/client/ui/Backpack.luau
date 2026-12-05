@@ -64,6 +64,14 @@ function M.new(gui: ScreenGui, windows)
 				win.close()
 			end)
 			y += 58
+			local onShelf = string.split(player:GetAttribute("Shelf") or "", ",")
+			if (onShelf[state.slot] or "") ~= "" then -- на этой витрине уже стоит вещь: её можно снять
+				Kit.button(side, "Снять с витрины", Kit.COLORS.red, UDim2.new(1, -12, 0, 44), UDim2.fromOffset(6, y), function()
+					act:FireServer("take", state.slot)
+					win.close()
+				end)
+				y += 54
+			end
 		end
 		Kit.button(side, "Продать · " .. Fmt.commas(Items.sell(econ, rec)), Kit.COLORS.yellow, UDim2.new(1, -12, 0, 48), UDim2.fromOffset(6, y), function()
 			act:FireServer("sell", state.selected)
