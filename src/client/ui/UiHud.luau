@@ -1,4 +1,4 @@
--- HUD: монеты и доход витрин слева сверху, кнопки окон внизу по центру (рюкзак, индекс, магазин).
+-- HUD: монеты и доход витрин слева сверху, кнопки-иконки окон вверху по центру (рюкзак, индекс, улучшения, магазин).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,10 +9,10 @@ local Kit = require(script.Parent.Kit)
 local M = {}
 
 local BUTTONS = {
-	{ "РЮКЗАК", "backpack", Kit.COLORS.blue },
-	{ "ИНДЕКС", "index", Kit.COLORS.purple },
-	{ "УЛУЧШЕНИЯ", "upgrades", Kit.COLORS.green },
-	{ "МАГАЗИН", "passes", Kit.COLORS.yellow },
+	{ "РЮКЗАК", "backpack", nil }, -- иконка: картинка из roachanomics или nil (тогда X)
+	{ "ИНДЕКС", "index", nil },
+	{ "УЛУЧШЕНИЯ", "upgrades", nil },
+	{ "МАГАЗИН", "passes", "rbxassetid://86304306867986" }, -- значок Shop из roachanomics
 }
 
 function M.new(gui: ScreenGui, windows)
@@ -62,11 +62,11 @@ function M.new(gui: ScreenGui, windows)
 	end)
 
 	local row = Instance.new("Frame")
-	row.BackgroundTransparency, row.AnchorPoint, row.Position, row.Size = 1, Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), UDim2.fromOffset(#BUTTONS * 170, 52)
+	row.BackgroundTransparency, row.AnchorPoint, row.Position, row.Size = 1, Vector2.new(0.5, 0), UDim2.new(0.5, 330, 0, 12), UDim2.fromOffset(#BUTTONS * 120, 100)
 	row.Parent = gui
-	Kit.autoScale(row, #BUTTONS * 170, 70)
+	Kit.autoScale(row, #BUTTONS * 120, 120)
 	for i, b in BUTTONS do
-		Kit.button(row, b[1], b[3], UDim2.fromOffset(160, 50), UDim2.fromOffset((i - 1) * 170, 0), function()
+		Kit.iconButton(row, b[3], b[1], UDim2.fromOffset((i - 0.5) * 120, 0), function()
 			if windows[b[2]] then
 				windows.toggle(b[2])
 			end

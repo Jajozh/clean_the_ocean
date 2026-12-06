@@ -1,6 +1,7 @@
 -- Набор для окон в стиле roachanomics: шрифт Fredoka заглавными с чёрной обводкой, тёмные квадратные рамки (9 px), цветные плитки с шахматкой, красная кнопка X.
 -- Иконки: картинка или значок X, пока её нет. Звук клика на всех кнопках.
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -114,6 +115,49 @@ function Kit.button(parent: Instance, text: string, color: Color3, size: UDim2, 
 		end
 	end)
 	return f
+end
+
+-- Кнопка-иконка без рамки, как значки справа в roachanomics: картинка (или X, пока её нет) и подпись снизу;
+-- при наведении растёт до 1.1, при нажатии сжимается до 0.9 (UIScale, твин 0.12 / 0.06 с). Возвращает TextButton.
+function Kit.iconButton(parent: Instance, id: string?, caption: string, pos: UDim2, onClick: (() -> ())?): TextButton
+	local b = Instance.new("TextButton")
+	b.Name, b.BackgroundTransparency, b.Text = caption, 1, ""
+	b.AnchorPoint, b.Position, b.Size = Vector2.new(0.5, 0), pos, UDim2.fromOffset(110, 100)
+	b.Parent = parent
+	local pic = Kit.icon(b, id, UDim2.fromOffset(80, 70), UDim2.new(0.5, 0, 0, 0), Vector2.new(0.5, 0))
+	pic.ZIndex = 2
+	local cap = Kit.fitLabel(b, caption, UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 66), 24)
+	cap.ZIndex = 3
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	local hovering, pressed = false, false
+	local function apply()
+		local goal = if pressed then 0.9 elseif hovering then 1.1 else 1
+		TweenService:Create(scale, TweenInfo.new(if pressed then 0.06 else 0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = goal }):Play()
+	end
+	b.MouseEnter:Connect(function()
+		hovering = true
+		apply()
+	end)
+	b.MouseLeave:Connect(function()
+		hovering, pressed = false, false
+		apply()
+	end)
+	b.MouseButton1Down:Connect(function()
+		pressed = true
+		apply()
+	end)
+	b.MouseButton1Up:Connect(function()
+		pressed = false
+		apply()
+	end)
+	b.Activated:Connect(function()
+		Kit.click()
+		if onClick then
+			onClick()
+		end
+	end)
+	return b
 end
 
 -- Окно по центру: тёмная рамка, шахматный фон, полоса названия, красная кнопка X. Возвращает { root, body, close() }.
