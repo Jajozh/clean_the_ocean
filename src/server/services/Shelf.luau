@@ -210,7 +210,7 @@ local function collect(player: Player, k: number)
 	end
 end
 
--- Подсказки на частях витрин: покупка и касса обрабатываются здесь, «Поставить» — окно клиента.
+-- Подсказки на подиумах: покупка обрабатывается здесь, «Поставить» — окно клиента. Касса берётся наступанием на кнопку (ShowcaseBuilder.onStep).
 local function onPrompt(prompt: ProximityPrompt, player: Player)
 	local part = prompt.Parent
 	local k = part and part:GetAttribute("Slot")
@@ -221,9 +221,7 @@ local function onPrompt(prompt: ProximityPrompt, player: Player)
 	if not p then
 		return
 	end
-	if string.sub(part.Name, 1, 6) == "Button" then
-		collect(player, k)
-	elseif k == p.own + 1 then
+	if k == p.own + 1 then
 		buy(player)
 	end
 end
@@ -296,6 +294,11 @@ function M.Start()
 		HubPrompts.build(openRemote)
 	end)
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
+	ShowcaseBuilder.onStep = function(player: Player, k: number, baseIndex: number)
+		if baseIndex == player:GetAttribute("BaseIndex") then
+			collect(player, k)
+		end
+	end
 	Events.FindMade:Connect(onFind)
 	Events.ProfileLoaded:Connect(onLoaded)
 	Events.StatsChanged:Connect(function(player)

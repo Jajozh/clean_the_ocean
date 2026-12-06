@@ -124,10 +124,6 @@ function M.button(button: BasePart, view)
 	end
 	text.TextColor3 = if view.cash >= view.cap - 0.5 then Color3.fromRGB(255, 120, 90) else Color3.fromRGB(255, 225, 100)
 	text.Text = if view.cash >= view.cap - 0.5 then "Касса полна!" else ("%s / %s"):format(Fmt.short(view.cash), Fmt.short(view.cap))
-	local prompt = button:FindFirstChildOfClass("ProximityPrompt")
-	if prompt then
-		prompt.Enabled = view.cash >= 1
-	end
 end
 
 M.econ = econ

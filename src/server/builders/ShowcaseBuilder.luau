@@ -1,6 +1,7 @@
--- Подиумы и кнопки касс на базах: меш подиума на каждом слоте Showcase, подсказка на кнопке каждого слота ShowcaseButton.
+-- Подиумы и кнопки касс на базах: меш подиума на каждом слоте Showcase, кнопка-плита кассы на каждом слоте ShowcaseButton (деньги берутся наступанием).
 -- Остров строится заранее, здесь только дорисовка при запуске (идемпотентно). Верхние этажи достраивает FloorBuilder из тех же частей.
 -- Подиум и кнопка несут атрибуты Slot (номер витрины 1..24) и BaseIndex; номер витрины k: этаж (k-1)//8+1, место на этаже (k-1)%8+1.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local cfg = require(ReplicatedStorage.Shared.Config.Showcase)
@@ -10,6 +11,7 @@ local MeshTemplate = require(script.Parent.MeshTemplate)
 local M = {}
 
 M.PER_FLOOR = 8
+M.onStep = nil :: ((Player, number, number) -> ())? -- задаёт сервис Shelf
 
 -- Слоты острова нумерованы от дальнего края к воде, а игрок идёт от спавна у воды: внутри каждой четвёрки порядок зеркалится (инволюция).
 function M.mirror(i: number): number
@@ -35,12 +37,23 @@ function M.decoratePodium(podium: BasePart, k: number, baseIndex: number)
 	prompt(podium, "Подиум", "Поставить", Enum.KeyCode.F)
 end
 
--- Кнопка кассы витрины k: по подсказке «Забрать» владелец получает накопленные монеты.
+-- Кнопка кассы витрины k: игрок наступает на неё (Touched) и получает накопленные монеты, нажимать ничего не нужно.
+-- Что делать при наступании, решает сервис: M.onStep(player, k) (владельца базы проверяет он).
 function M.decorateButton(button: BasePart, k: number, baseIndex: number)
 	button:SetAttribute("Slot", k)
 	button:SetAttribute("BaseIndex", baseIndex)
-	local p = prompt(button, "Касса", "Забрать", Enum.KeyCode.E)
-	p.Enabled = false
+	button.CanTouch = true
+	for _, c in button:GetChildren() do
+		if c:IsA("ProximityPrompt") then
+			c:Destroy()
+		end
+	end
+	button.Touched:Connect(function(hit: BasePart)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if player and M.onStep then
+			M.onStep(player, k, baseIndex)
+		end
+	end)
 end
 
 local function baseIndexOf(slot: Instance): number
