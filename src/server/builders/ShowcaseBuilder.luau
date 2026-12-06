@@ -1,6 +1,7 @@
 -- Подиумы и кнопки касс на базах: меш подиума на каждом слоте Showcase, кнопка-плита кассы на каждом слоте ShowcaseButton (деньги берутся наступанием).
 -- Остров строится заранее, здесь только дорисовка при запуске (идемпотентно). Верхние этажи достраивает FloorBuilder из тех же частей.
 -- Подиум и кнопка несут атрибуты Slot (номер витрины 1..24) и BaseIndex; номер витрины k: этаж (k-1)//8+1, место на этаже (k-1)%8+1.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,6 +12,7 @@ local MeshTemplate = require(script.Parent.MeshTemplate)
 local M = {}
 
 M.PER_FLOOR = 8
+M.TAG = "CashButton"
 M.onStep = nil :: ((Player, number, number) -> ())? -- задаёт сервис Shelf
 
 -- Слоты острова нумерованы от дальнего края к воде, а игрок идёт от спавна у воды: внутри каждой четвёрки порядок зеркалится (инволюция).
@@ -48,10 +50,19 @@ function M.decorateButton(button: BasePart, k: number, baseIndex: number)
 			c:Destroy()
 		end
 	end
+	CollectionService:AddTag(button, M.TAG)
+	local last = 0
 	button.Touched:Connect(function(hit: BasePart)
 		local player = Players:GetPlayerFromCharacter(hit.Parent)
-		if player and M.onStep then
+		if not player then
+			return
+		end
+		if M.onStep then
 			M.onStep(player, k, baseIndex)
+		end
+		if baseIndex == player:GetAttribute("BaseIndex") and os.clock() - last > 0.5 then
+			last = os.clock()
+			button:SetAttribute("PressAt", workspace:GetServerTimeNow()) -- клиенты проигрывают продавливание (ButtonPress)
 		end
 	end)
 end
