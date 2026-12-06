@@ -1,5 +1,5 @@
--- Детерминированная раскладка подводного мира по дну (без Roblox API): морская трава, келп, валуны, галька, кораллы, камни камеры 3.
--- item: { kind, x, y, z, rot, size, tilt }; y лежит на поверхности дна Cave.floorY (камни слегка вкопаны).
+-- Детерминированная раскладка подводного мира по дну (без Roblox API): валуны, галька, камни камеры 3 и заглушки растений по уровням.
+-- item: { kind, x, y, z, rot, size, tilt }; y лежит на поверхности дна Cave.floorY (камни слегка вкопаны). Растения — см. Seafloor.plants.
 local Cave = require("./Cave")
 
 local Seafloor = {}
@@ -63,57 +63,141 @@ function Seafloor.generate(cave, cfg)
 			if k.region == "chamber" or z < zChamber then
 				if not nearCrevice(cave, x, z, cfg.CreviceGap) then
 					local sink = if name == "rock" or name == "deepRock" then size * 0.25 else 0
-					table.insert(items, { kind = name, x = x, y = y - sink, z = z, rot = rot, size = size, tilt = tilt })
+					if not k.skip then
+						table.insert(items, { kind = name, x = x, y = y - sink, z = z, rot = rot, size = size, tilt = tilt })
+					end
 					placed += 1
 				end
 			end
 		end
 	end
-	-- Редкие растения пещеры: только в пятне света под входом (cave = true).
-	local cp, n2 = cfg.CavePlants, 0
-	if cp then
-		local function rnd2(): number
-			n2 += 1
-			return hash(cfg.Seed + 1, n2)
+	for _, it in Seafloor.plants(cave, cfg) do
+		table.insert(items, it)
+	end
+	return items
+end
+
+-- Заглушки растений по уровням (cfg.Plants): item { kind = "plant", species, variant, shape, w, h, x, y, z, rot, level, cave? }.
+-- w × h × w — размер заглушки (у "box" w == h). Вид выбирается по весу уровня среди тех, кто растёт на этой глубине.
+function Seafloor.plants(cave, cfg)
+	local P = cfg.Plants
+	local out = {}
+	if not P then
+		return out
+	end
+	local n = 0
+	local function rnd(): number
+		n += 1
+		return hash(P.Seed, n)
+	end
+	-- Виды по алфавиту (порядок не зависит от таблицы), расцветки тоже.
+	local names = {}
+	for name in P.Species do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	local variants = {}
+	for _, name in names do
+		local list = {}
+		for v in P.Species[name].Variants do
+			table.insert(list, v)
 		end
-		local lx, lz = Seafloor.lightSpot(cave)
-		local outer = {} -- редкие растения дальше от света: держим расстояние Gap между ними
-		-- r0..r1: кольцо радиусов; gap: мин. расстояние до других редких растений (0 = без ограничения).
-		local function scatter(counts, r0: number, r1: number, gap: number)
-			for _, name in { "kelp", "seagrass" } do
-				local k, placed = cfg.Kinds[name], 0
-				local range = if name == "kelp" then cp.KelpSize else k.size
-				for _ = 1, counts[name] * 40 do
-					if placed >= counts[name] then
-						break
-					end
-					local a, d = rnd2() * TAU, math.sqrt(r0 * r0 + rnd2() * (r1 * r1 - r0 * r0))
-					local x, z = lx + math.cos(a) * d, lz + math.sin(a) * d
-					local size, rot, tilt = range[1] + rnd2() * (range[2] - range[1]), rnd2() * TAU, (rnd2() - 0.5) * 0.4
-					local y = Cave.chamberFloorY(cave, x, z)
-					local free = true
-					for _, o in outer do
-						if (o.x - x) ^ 2 + (o.z - z) ^ 2 < gap * gap then
-							free = false
-						end
-					end
-					if free and y and y <= cave.Top[4] + cave.Chamber.FloorLift + 24 then
-						local it = { kind = name, x = x, y = y, z = z, rot = rot, size = size, tilt = tilt, cave = true }
-						table.insert(items, it)
-						if gap > 0 then
-							table.insert(outer, it)
-						end
-						placed += 1
-					end
+		table.sort(list)
+		variants[name] = list
+	end
+	local function pickSpecies(level: number, depth: number): string?
+		local total = 0
+		for _, name in names do
+			local s = P.Species[name]
+			if s.weight[level] > 0 and depth >= s.depth[1] and depth <= s.depth[2] then
+				total += s.weight[level]
+			end
+		end
+		if total <= 0 then
+			return nil
+		end
+		local r = rnd() * total
+		for _, name in names do
+			local s = P.Species[name]
+			if s.weight[level] > 0 and depth >= s.depth[1] and depth <= s.depth[2] then
+				r -= s.weight[level]
+				if r <= 0 then
+					return name
 				end
 			end
 		end
-		scatter(cp, 0, cp.Radius, 0)
-		if cp.Outer then
-			scatter(cp.Outer, cp.Radius, cp.Outer.Radius, cp.Outer.Gap)
+		return names[#names]
+	end
+	local function make(level: number, name: string, x: number, y: number, z: number)
+		local s = P.Species[name]
+		local list = variants[name]
+		local variant = list[math.floor(rnd() * #list) % #list + 1]
+		local w, h
+		if s.shape == "tall" then
+			w, h = s.w[1] + rnd() * (s.w[2] - s.w[1]), s.h[1] + rnd() * (s.h[2] - s.h[1])
+		else
+			w = s.size[1] + rnd() * (s.size[2] - s.size[1])
+			h = w
+		end
+		return { kind = "plant", species = name, variant = variant, shape = s.shape, w = w, h = h, x = x, y = y, z = z, rot = rnd() * TAU, level = level }
+	end
+	local L = cave.Level1
+	local halfX = cave.X - cfg.Margin
+	-- Уровни 1 и 2: случайная точка дна в своей полосе z, вид — по глубине точки.
+	local bands = { { cave.ZNorth + L.Surf.Length, L.Plateau1End }, { L.Plateau1End, P.Levels[2].zTo } }
+	for level = 1, 2 do
+		local placed, z0, z1 = 0, bands[level][1], bands[level][2]
+		for _ = 1, P.Levels[level].count * 40 do
+			if placed >= P.Levels[level].count then
+				break
+			end
+			local x, z = (rnd() * 2 - 1) * halfX, z0 + rnd() * (z1 - z0)
+			if not nearCrevice(cave, x, z, cfg.CreviceGap) then
+				local y = Cave.floorY(cave, x, z)
+				local name = pickSpecies(level, cave.WaterTop - y)
+				if name then
+					table.insert(out, make(level, name, x, y, z))
+					placed += 1
+				end
+			end
 		end
 	end
-	return items
+	-- Уровень 3: дно пещеры; Inner — в пятне света под входом, остальные по кольцу до Outer, не ближе Gap друг к другу.
+	local C = P.Levels[3]
+	local lx, lz = Seafloor.lightSpot(cave)
+	local placed, spread = 0, {}
+	for _ = 1, C.count * 60 do
+		if placed >= C.count then
+			break
+		end
+		local inner = placed < C.Inner
+		local r0, r1 = if inner then 0 else C.Radius, if inner then C.Radius else C.Outer
+		local a, d = rnd() * TAU, math.sqrt(r0 * r0 + rnd() * (r1 * r1 - r0 * r0))
+		local x, z = lx + math.cos(a) * d, lz + math.sin(a) * d
+		local y = Cave.chamberFloorY(cave, x, z)
+		local free = true
+		if not inner then
+			for _, o in spread do
+				if (o.x - x) ^ 2 + (o.z - z) ^ 2 < C.Gap * C.Gap then
+					free = false
+				end
+			end
+		end
+		-- дно неровное: не в толще стены и не на высоких уступах
+		if free and y and y <= cave.Top[4] + cave.Chamber.FloorLift + 24 then
+			local name = pickSpecies(3, cave.WaterTop - y)
+			if name then
+				local it = make(3, name, x, y, z)
+				it.cave = true
+				table.insert(out, it)
+				if not inner then
+					table.insert(spread, it)
+				end
+				placed += 1
+			end
+		end
+	end
+	return out
 end
 
 -- Центр пятна света на дне пещеры: под входом, со сдвигом на юг, как уходит шахта (Chamber.Entrance.Lean).

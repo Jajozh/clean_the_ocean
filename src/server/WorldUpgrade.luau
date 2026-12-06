@@ -13,12 +13,17 @@ local VERSION = 5
 -- убрана невидимая стена SwimSouth (из воды полки 1 можно уплыть на глубину).
 -- Версия 2: посередине задний борт ямы отодвинут назад (ниша Cave.Chamber.Trench, там стоят скалы-шпили ReefBuilder): пещера с TRENCH_FROM_Z.
 -- Версия 3: посередине борта нет совсем, за скалами дно обрывается в глубину (открытая вода): та же перезапись с TRENCH_FROM_Z.
+-- Версия 4: вместо палочек и шариков растений — заглушки растений по уровням (Config/Seafloor.Plants): пересборка декора дна;
+-- камни и галька — модели из ServerStorage.SeafloorRocks (если их нет в плейсе — простые детали, как раньше).
 -- Версия 5: у заднего борта убраны висящие козырьки скалы (CaveBuilder.removeOverhangs): та же перезапись с TRENCH_FROM_Z.
 local OCEAN_FROM_Z, CAVE_FROM_Z, TRENCH_FROM_Z = 1380, 1630, 1940
 
 local function upgrade(terrain: Terrain, from: number)
 	if from >= 1 then -- мир уже версии 1: только то, что поменялось после
 		require(Shared.CaveBuilder)(terrain, true, TRENCH_FROM_Z)
+		if from < 4 then
+			require(Shared.SeafloorBuilder).build()
+		end
 		return
 	end
 	local island = workspace:FindFirstChild("Island")

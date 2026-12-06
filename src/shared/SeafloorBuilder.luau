@@ -1,4 +1,4 @@
--- Подводный мир на дне: валуны, галька, морская трава, келп, кораллы (расклад Seafloor.luau). Статичные детали без коллизий, требует Roblox API.
+-- Подводный мир на дне: валуны, галька и заглушки растений (расклад Seafloor.luau). Статичные детали без коллизий, требует Roblox API.
 -- Лежит в плейсе (строится в Edit, как остров); если папки Workspace.Seafloor нет, её строит сервер при запуске.
 local Seafloor = require("./Seafloor")
 local caveCfg = require("./Config/Cave")
@@ -15,47 +15,84 @@ local function part(shape: Enum.PartType, material: Enum.Material, color: Color3
 end
 
 local GREYS = { Color3.fromRGB(110, 112, 118), Color3.fromRGB(88, 92, 100), Color3.fromRGB(130, 125, 115), Color3.fromRGB(70, 74, 82) }
-local GRASS = { Color3.fromRGB(70, 150, 70), Color3.fromRGB(95, 170, 80), Color3.fromRGB(50, 125, 85) }
-local KELP = { Color3.fromRGB(120, 105, 45), Color3.fromRGB(95, 110, 40), Color3.fromRGB(140, 115, 50) }
-local CORAL = { Color3.fromRGB(255, 120, 110), Color3.fromRGB(235, 150, 60), Color3.fromRGB(190, 90, 220), Color3.fromRGB(255, 200, 90) }
 
 local function pick(list, r: number): Color3
 	return list[math.floor(r * #list) % #list + 1]
 end
 
+-- Камни и галька из моделей-образцов: ServerStorage.SeafloorRocks (лежат в плейсе, не в git). Pivot образца — центр низа.
+-- Образец масштабируется так, что его ширина (больший из X/Z) = it.size * Width. Если образцов нет — старые простые детали.
+local function fromTemplate(kind: string, it): boolean
+	local ok, store = pcall(function()
+		return game:GetService("ServerStorage"):FindFirstChild("SeafloorRocks")
+	end)
+	local r = cfg.Rocks and cfg.Rocks[kind]
+	if not ok or not store or not r then
+		return false
+	end
+	local name = r.Models[math.floor(it.rot / (2 * math.pi) * #r.Models) % #r.Models + 1]
+	local t = store:FindFirstChild(name)
+	if not t then
+		return false
+	end
+	local m = t:Clone()
+	local _, size = m:GetBoundingBox()
+	m:ScaleTo(m:GetScale() * it.size * r.Width / math.max(size.X, size.Z))
+	local cf = CFrame.new(it.x, it.y, it.z) * CFrame.Angles(0, it.rot, 0) * CFrame.Angles(it.tilt * r.Tilt, 0, it.tilt * r.Tilt * 0.7)
+	-- Переворот (r.Flip — доля камней): вверх ногами или на бок, чтобы одинаковые модели рядом не выглядели копиями.
+	-- Своё случайное число из позиции (раскладка дна не сдвигается). Перевёрнутый камень ставится низом своей коробки на дно и чуть вкапывается.
+	local f = math.sin(it.x * 12.9898 + it.z * 78.233) * 43758.5453
+	f -= math.floor(f)
+	if r.Flip and f < r.Flip then
+		local flip = if f < r.Flip / 2 then CFrame.Angles(math.pi, 0, 0) else CFrame.Angles(0, 0, math.pi / 2)
+		m:PivotTo(cf * flip)
+		m:PivotTo(m:GetPivot() + (cf.Position - m:GetBoundingBox().Position) * Vector3.new(1, 0, 1)) -- центр обратно над точкой
+		local low, high = math.huge, -math.huge
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") then
+				local R, h = p.CFrame, p.Size / 2
+				local ext = math.abs(R.XVector.Y) * h.X + math.abs(R.YVector.Y) * h.Y + math.abs(R.ZVector.Y) * h.Z
+				low, high = math.min(low, p.Position.Y - ext), math.max(high, p.Position.Y + ext)
+			end
+		end
+		m:PivotTo(m:GetPivot() + Vector3.new(0, it.y - low - (high - low) * 0.15, 0))
+	else
+		m:PivotTo(cf)
+	end
+	m.Parent = folder
+	return true
+end
+
 local build = {}
 
 function build.rock(it, material)
+	if fromTemplate(if material == Enum.Material.Basalt then "deepRock" else "rock", it) then
+		return
+	end
 	local s = it.size
 	local cf = CFrame.new(it.x, it.y + s * 0.3, it.z) * CFrame.Angles(it.tilt, it.rot, it.tilt * 0.7)
 	-- Половина валунов круглые (шар сплющен), половина угловатые: так силуэты разные.
 	part(if it.tilt > 0 then Enum.PartType.Ball else Enum.PartType.Block, material, pick(GREYS, it.rot / 6.3), Vector3.new(s, s * 0.7, s * 0.9), cf)
 end
 
-function build.seagrass(it)
-	for i = 1, cfg.Kinds.seagrass.blades do
-		local a = it.rot + i * 1.7
-		local h = it.size * (0.7 + 0.15 * i)
-		local off = Vector3.new(math.cos(a), 0, math.sin(a)) * 0.5
-		local tilt = CFrame.Angles(math.cos(a) * 0.25, 0, math.sin(a) * 0.25)
-		part(Enum.PartType.Block, Enum.Material.Grass, pick(GRASS, (it.rot + i) / 7), Vector3.new(0.35, h, 0.15), CFrame.new(it.x + off.X, it.y + h / 2, it.z + off.Z) * tilt)
-	end
-end
-
-function build.kelp(it)
-	local h = it.size
-	part(Enum.PartType.Block, Enum.Material.Grass, pick(KELP, it.rot / 6.3), Vector3.new(0.8, h, 0.2), CFrame.new(it.x, it.y + h / 2, it.z) * CFrame.Angles(it.tilt * 0.4, it.rot, it.tilt * 0.4))
-end
-
-function build.coral(it)
-	for i = 1, 3 do
-		local a = it.rot + i * 2.1
-		local s = it.size * (1.1 - 0.25 * i)
-		part(Enum.PartType.Ball, Enum.Material.SmoothPlastic, pick(CORAL, it.rot / 6.3 + i), Vector3.one * s, CFrame.new(it.x + math.cos(a) * it.size * 0.5, it.y + s * 0.4, it.z + math.sin(a) * it.size * 0.5))
-	end
+-- Заглушка растения: полупрозрачный блок w × h × w, низом на дне. Имя = вид (папка моделей в Plants), атрибуты Species, Variant
+-- (расцветка = файл <Species>_<Variant>.fbx), Level (уровень 1..3), Shape ("tall"/"box"). Модель потом ставится по Pivot и размеру заглушки.
+function build.plant(it)
+	local c = cfg.Plants.Species[it.species].Variants[it.variant]
+	local p = part(Enum.PartType.Block, Enum.Material.SmoothPlastic, Color3.fromRGB(c[1], c[2], c[3]), Vector3.new(it.w, it.h, it.w),
+		CFrame.new(it.x, it.y + it.h / 2, it.z) * CFrame.Angles(0, it.rot, 0))
+	p.Name = it.species
+	p.Transparency = 0.35
+	p:SetAttribute("Species", it.species)
+	p:SetAttribute("Variant", it.variant)
+	p:SetAttribute("Level", it.level)
+	p:SetAttribute("Shape", it.shape)
 end
 
 function build.pebble(it)
+	if fromTemplate("pebble", it) then
+		return
+	end
 	part(Enum.PartType.Ball, Enum.Material.Slate, pick(GREYS, it.rot / 6.3), Vector3.new(it.size, it.size * 0.6, it.size * 0.8), CFrame.new(it.x, it.y, it.z) * CFrame.Angles(0, it.rot, 0))
 end
 

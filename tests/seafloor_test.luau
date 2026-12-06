@@ -1,4 +1,4 @@
--- Подводный мир: детерминизм, бюджет, зоны глубины, лежат на дне, не в расщелине.
+-- Подводный мир: детерминизм, бюджет, зоны глубины, лежат на дне, не в расщелине; заглушки растений по уровням.
 local harness = require("./harness")
 local cave = require("../src/shared/Config/Cave")
 local cfg = require("../src/shared/Config/Seafloor")
@@ -7,37 +7,63 @@ local Seafloor = require("../src/shared/Seafloor")
 
 local test = harness.test
 local items = Seafloor.generate(cave, cfg)
+local P = cfg.Plants
 
-test("seafloor: deterministic, every kind placed up to its count", function()
+test("seafloor: deterministic, every built kind placed up to its count, skipped kinds absent", function()
 	local again = Seafloor.generate(cave, cfg)
 	assert(#again == #items)
 	for i, it in items do
-		assert(again[i].x == it.x and again[i].z == it.z and again[i].kind == it.kind)
+		assert(again[i].x == it.x and again[i].z == it.z and again[i].kind == it.kind and again[i].species == it.species)
 	end
 	local by = {}
 	for _, it in items do
 		by[it.kind] = (by[it.kind] or 0) + 1
 	end
 	for name, k in cfg.Kinds do
-		assert((by[name] or 0) >= k.count * 0.9, ("%s: %d of %d"):format(name, by[name] or 0, k.count))
+		if k.skip then
+			assert(by[name] == nil, name .. " should not be built")
+		else
+			assert((by[name] or 0) >= k.count * 0.9, ("%s: %d of %d"):format(name, by[name] or 0, k.count))
+		end
 	end
 end)
 
-test("seafloor: part budget stays under 3000", function()
-	local parts = 0
+test("seafloor: plant counts per level (many on level 1, fewer on 2, a handful in the cave)", function()
+	local per = { 0, 0, 0 }
 	for _, it in items do
-		parts += if it.kind == "seagrass" then cfg.Kinds.seagrass.blades elseif it.kind == "coral" then 3 else 1
+		if it.kind == "plant" then
+			per[it.level] += 1
+		end
 	end
-	assert(parts < 3000, "parts " .. parts)
+	for level = 1, 3 do
+		assert(per[level] == P.Levels[level].count, ("level %d: %d of %d"):format(level, per[level], P.Levels[level].count))
+	end
+	assert(per[1] > per[2] and per[2] > per[3])
+end)
+
+test("seafloor: part budget stays under 3000", function()
+	assert(#items < 3000, "parts " .. #items)
 end)
 
 test("seafloor: items sit on the floor (rocks slightly sunk) in their depth zone", function()
 	for _, it in items do
+		if it.kind == "plant" then
+			local floor = if it.cave then Cave.chamberFloorY(cave, it.x, it.z) else Cave.floorY(cave, it.x, it.z)
+			assert(floor and it.y == floor, it.species .. " off the floor")
+			local s = P.Species[it.species]
+			local depth = cave.WaterTop - floor
+			assert(depth >= s.depth[1] and depth <= s.depth[2], ("%s at depth %.1f"):format(it.species, depth))
+			assert(s.weight[it.level] > 0, it.species .. " on level " .. it.level)
+			assert(s.Variants[it.variant], it.species .. " variant " .. tostring(it.variant))
+			if it.shape == "tall" then
+				assert(it.h > it.w, it.species .. " tall placeholder is not tall")
+			else
+				assert(it.h == it.w, it.species .. " box placeholder is not a cube")
+			end
+			continue
+		end
 		local k = cfg.Kinds[it.kind]
-		if it.cave then
-			local floor = Cave.chamberFloorY(cave, it.x, it.z)
-			assert(floor and it.y == floor, "cave plant off the cave floor")
-		elseif k.region == "chamber" then
+		if k.region == "chamber" then
 			local floor = Cave.chamberFloorY(cave, it.x, it.z)
 			assert(floor and it.y <= floor + 1e-9 and it.y >= floor - it.size * 0.3 and it.z >= Cave.chamberStart(cave), "deep rock off the cave floor")
 		else
@@ -46,47 +72,45 @@ test("seafloor: items sit on the floor (rocks slightly sunk) in their depth zone
 			local depth = cave.WaterTop - floor
 			assert(depth >= k.depth[1] and depth <= k.depth[2], ("%s at depth %.1f"):format(it.kind, depth))
 		end
-		assert(it.cave or math.abs(it.x) <= cave.X - cfg.Margin + 1e-9) -- пещера шире песчаной зоны
-		local range = if it.cave and it.kind == "kelp" then cfg.CavePlants.KelpSize else k.size
-		assert(it.size >= range[1] - 1e-9 and it.size <= range[2] + 1e-9)
+		assert(math.abs(it.x) <= cave.X - cfg.Margin + 1e-9)
+		assert(it.size >= k.size[1] - 1e-9 and it.size <= k.size[2] + 1e-9)
 	end
 end)
 
-test("seafloor: nothing in or next to the crevice, seagrass only in the shallows, kelp deeper than seagrass starts", function()
+test("seafloor: nothing in or next to the crevice; level 2 plants stay in front of the net", function()
 	local cr = cave.Crevices[1]
 	for _, it in items do
 		if it.cave then
-			continue -- растения пещеры лежат на её дне под входом, в пятне света
+			continue -- растения пещеры лежат на её дне под входом
 		end
 		local inside = math.abs(it.x) < cr.half + cfg.CreviceGap and it.z > cr.z0 - cfg.CreviceGap and it.z < cr.z1 + cfg.CreviceGap
-		assert(not inside, it.kind .. " in the crevice")
-		if it.kind == "seagrass" then
-			assert(it.z < Cave.chamberStart(cave), "seagrass past the drop")
+		assert(not inside, (it.species or it.kind) .. " in the crevice")
+		if it.kind == "plant" and it.level == 2 then
+			assert(it.z <= P.Levels[2].zTo, "level 2 plant behind the net")
 		end
 	end
 end)
 
-test("seafloor: the cave has only a few plants: a group in the light spot under the entrance, rare ones further out", function()
-	local cp = cfg.CavePlants
+test("seafloor: the cave has a group in the light spot under the entrance and rare ones further out", function()
+	local C = P.Levels[3]
 	local lx, lz = Seafloor.lightSpot(cave)
 	local inner, outer = 0, {}
 	for _, it in items do
 		if it.cave then
 			local d = math.sqrt((it.x - lx) ^ 2 + (it.z - lz) ^ 2)
-			assert(d <= cp.Outer.Radius + 1e-9, "cave plant too far from the light")
-			if d <= cp.Radius then
+			assert(d <= C.Outer + 1e-9, "cave plant too far from the light")
+			if d <= C.Radius then
 				inner += 1
 			else
 				table.insert(outer, it)
 			end
 		end
 	end
-	assert(inner > 0 and inner <= cp.kelp + cp.seagrass, "plants in the light " .. inner)
-	assert(#outer > 0 and #outer <= cp.Outer.kelp + cp.Outer.seagrass, "rare plants " .. #outer)
+	assert(inner >= C.Inner, "plants in the light " .. inner)
 	for i, a in outer do
 		for j = i + 1, #outer do
 			local b = outer[j]
-			assert((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 >= cp.Outer.Gap ^ 2, "rare plants too close")
+			assert((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 >= C.Gap ^ 2, "rare plants too close")
 		end
 	end
 end)
