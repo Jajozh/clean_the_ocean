@@ -22,7 +22,7 @@ local Profile = require(script.Parent.Profile)
 
 local M = {}
 
-local BOX_SIZE = 2 -- уже ленты стола (около 2,4 студа)
+local BOX = Vector3.new(2, 2.4, 2.2) -- размер куба подобран по столу вручную (длина вдоль стола, высота, ширина)
 local STORE = "Crates_v1"
 local SAVE_DELAY = 2 -- секунд: изменения копятся и пишутся одной записью (лимит DataStore)
 local LOAD_WAIT = 30 -- секунд ждать, пока у игрока появится база и машина, чтобы вернуть коробки
@@ -103,7 +103,7 @@ local function addLabel(box: Part)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Count"
 	gui.Size = UDim2.fromOffset(70, 36)
-	gui.StudsOffset = Vector3.new(0, BOX_SIZE / 2 + 1.5, 0)
+	gui.StudsOffset = Vector3.new(0, BOX.Y / 2 + 1.5, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 80
 	gui.Enabled = false
@@ -123,14 +123,14 @@ end
 -- Коробка у выхода машины: roll = выкатывается по скамье от выхода, иначе сразу стоит на месте (возвращена после входа). boxes — вещи коробок в стопке.
 local function spawnBox(player: Player, machine: BasePart, boxes: { { any } }, roll: boolean)
 	local rotation = machine.CFrame - machine.Position
-	local y = RecyclerBuilder.tableY(machine) + BOX_SIZE / 2 -- ровно на столе: центр куба на половину стороны выше его верха
+	local y = RecyclerBuilder.tableY(machine) + BOX.Y / 2 -- ровно на столе: центр куба на половину стороны выше его верха
 	local function onTable(p: Vector3): CFrame
 		return CFrame.new(p.X, y, p.Z) * rotation
 	end
 	local target = onTable(RecyclerBuilder.output(machine))
 	local box = Instance.new("Part")
 	box.Name = "Crate"
-	box.Size = Vector3.one * BOX_SIZE
+	box.Size = BOX
 	box.Color = Color3.fromRGB(150, 150, 150) -- пока серый куб, потом модель коробки
 	box.Material = Enum.Material.SmoothPlastic
 	box.Anchored = true
