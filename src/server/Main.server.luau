@@ -18,6 +18,8 @@ end
 require(script.Parent.WorldUpgrade)()
 -- южная граница: скалы-шпили перед бортом ямы и невидимая стена у линии буйков (буйки и сеть рисует клиент, ReefNet)
 require(ReplicatedStorage.Shared.ReefBuilder).build()
+-- декор дна (заглушки под модели Decor): бочки, ящики, крушение у сетки, руины и субмарина в пещере
+require(ReplicatedStorage.Shared.DecorBuilder).build()
 
 -- Bases выдаёт игрокам базы (первым: остальные берут базу по BaseIndex), Profile грузит и сохраняет прогресс игрока (Trash отдаёт ему мешок), Trash создаёт состояние игроков, Oxygen считает кислород и выносит на берег (Trash отнимает за это мусор) и объявляет брошенные в машину мешки, Crate делает из них коробки, Shelf хранит находки и витрины
 local services = {
