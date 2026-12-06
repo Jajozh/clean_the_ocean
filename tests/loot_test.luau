@@ -16,12 +16,20 @@ local ground = Loot.groundFn(shape, islandCfg.Cell, function(x, z)
 	return Cave.sandTop(caveCfg, x, z)
 end)
 
+-- Окружение без препятствий (их снимает сервер с мира); для проверки выталкивания — одна коробка в зоне 6.
+local TrashWorld = require("../src/shared/TrashWorld")
+local env = TrashWorld("")
+local BOX = { -10, 10, 400, 420, -80, -60 } -- коробка на дне уровня 1 (дно ≈ -70)
+
+local cache = {}
 local function listFor(userId: number, epoch: number?)
-	return Loot.generate(cfg, swim, Loot.seedFor(userId, epoch or 1), ground)
+	local key = userId .. ":" .. (epoch or 1)
+	cache[key] = cache[key] or Loot.generate(cfg, swim, Loot.seedFor(userId, epoch or 1), ground, env)
+	return cache[key]
 end
 
 test("loot: same seed gives the same list (client and server agree)", function()
-	local a, b = listFor(123), listFor(123)
+	local a, b = listFor(123), Loot.generate(cfg, swim, Loot.seedFor(123, 1), ground, TrashWorld(""))
 	assert(#a == #b)
 	for i = 1, #a do
 		assert(a[i].id == b[i].id and a[i].x == b[i].x and a[i].y == b[i].y and a[i].z == b[i].z and a[i].type == b[i].type)
@@ -68,7 +76,8 @@ test("loot: total = sum of zone Counts, ids 1..N, known types, zone 1 first", fu
 	for i, item in list do
 		assert(item.id == i, "id is not the index at " .. i)
 		assert(types[item.type], "unknown type " .. tostring(item.type))
-		assert(item.zone == (if i <= 1500 then 1 elseif i <= 1900 then 3 elseif i <= 2600 then 2 elseif i <= 3300 then 4 elseif i <= 3550 then 5 else 6), "bad zone at " .. i)
+		local zone = if i <= 1500 then 1 elseif i <= 1900 then 3 elseif i <= 2600 then 2 elseif i <= 3300 then 4 elseif i <= 3550 then 5 elseif i <= 13550 then 6 else nil
+		assert(zone == nil or item.zone == zone, "bad zone at " .. i)
 	end
 end)
 
@@ -124,12 +133,81 @@ test("loot: zone 4 (water column above shelf 3)", function()
 	checkZone(4, { -120, 120, 330, 610 }, 140, 296)
 end)
 
-test("loot: zones are appended in order 1,3,2,4,5,6", function()
+test("loot: zones are appended in order 1,3,2,4,5,6,7,8,9,10,11", function()
 	local order = {}
 	for _, z in cfg.Zones do
 		table.insert(order, z.id)
 	end
-	assert(table.concat(order, ",") == "1,3,2,4,5,6", table.concat(order, ","))
+	assert(table.concat(order, ",") == "1,3,2,4,5,6,7,8,9,10,11", table.concat(order, ","))
+end)
+
+test("loot: no gap on level 1: every 50-stud band from the shore to the drop has trash on the seabed", function()
+	local bands = {}
+	for _, it in listFor(7) do
+		if it.zone == 5 or it.zone == 6 or it.zone == 11 then
+			local b = math.floor(it.z / 50)
+			bands[b] = (bands[b] or 0) + 1
+		end
+	end
+	for b = 2, 29 do -- z 100..1500
+		assert((bands[b] or 0) > 200, ("band z %d..%d has %d"):format(b * 50, b * 50 + 50, bands[b] or 0))
+	end
+end)
+
+-- Уровни 2 и 3: дно, вода, пол и вода пещеры.
+test("loot: level 2 seabed (zone 7) lies on the ground, never in the crevice", function()
+	local n = 0
+	for _, it in listFor(7) do
+		if it.zone == 7 then
+			n += 1
+			assert(math.abs(it.x) <= 120 and it.z >= 1500 and it.z <= 1975, "outside level 2")
+			assert(math.abs(it.y - (ground(it.x, it.z) + 0.6)) < 1e-9, "not on the ground")
+			assert(not env.crevice(it.x, it.z, 0), "in the crevice")
+		end
+	end
+	assert(n == 3850, "count " .. n)
+end)
+
+test("loot: level 2 water (zone 8) floats between the seabed and the surface", function()
+	for _, it in listFor(7) do
+		if it.zone == 8 then
+			assert(it.y < cfg.SurfaceY - 4 + 1e-9 and it.y > ground(it.x, it.z), ("bad height %.1f"):format(it.y))
+		end
+	end
+end)
+
+test("loot: cave floor (zone 9) lies on the floor with water above; cave water (zone 10) is inside the cave", function()
+	local n9, n10 = 0, 0
+	for _, it in listFor(7) do
+		if it.zone == 9 then
+			n9 += 1
+			local f = Cave.caveFloor(caveCfg, it.x, it.z)
+			assert(f and math.abs(it.y - (f + 0.6)) < 1e-6, "not on the cave floor")
+		elseif it.zone == 10 then
+			n10 += 1
+			assert(Cave.chamberVoid(caveCfg, it.x, it.y, it.z, caveCfg.Top[3]) > 0, "inside rock")
+		end
+	end
+	assert(n9 == 3700 and n10 == 7150, n9 .. " " .. n10)
+end)
+
+test("loot: trash is pushed out of obstacles (plants, decor) and stays on the ground", function()
+	local boxed = TrashWorld(Loot.encodeBoxes({ BOX }))
+	local list = Loot.generate(cfg, swim, Loot.seedFor(7, 1), ground, boxed)
+	local moved = 0
+	for i, it in list do
+		if it.zone == 6 then
+			local r = boxed.radius(it.type, it.id)
+			local inside = it.x > BOX[1] - r and it.x < BOX[2] + r and it.z > BOX[3] - r and it.z < BOX[4] + r
+			assert(not inside, ("item %d is inside the box"):format(i))
+			assert(math.abs(it.y - (ground(it.x, it.z) + 0.6)) < 1e-9, "pushed item left the ground")
+			local plain = listFor(7)[i]
+			if plain.x ~= it.x or plain.z ~= it.z then
+				moved += 1
+			end
+		end
+	end
+	assert(moved > 0, "nothing was in the box")
 end)
 
 -- Golden: значения seed(7,1); позиции зон 1 и 3 не должны меняться (тип пересчитан при добавлении типа food).

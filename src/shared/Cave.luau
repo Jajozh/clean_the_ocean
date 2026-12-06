@@ -245,6 +245,27 @@ function Cave.chamberFloorY(c, x: number, z: number): number?
 	return v and v[1]
 end
 
+-- Пол пещеры под (x, z) для мусора: снизу вверх до первой пустоты (быстрее chamberFloorY: дальше не считает). Шире chamberFloorY:
+-- и под склонами по бокам, и под уходом на глубину (пещера там тоже есть). nil — пустоты до низа плиты нет.
+function Cave.caveFloor(c, x: number, z: number): number?
+	local ch = c.Chamber
+	local y = c.Top[4] + ch.FloorLift - ch.Reach
+	local hi = c.Top[3] - c.Slab
+	local prev = Cave.chamberVoid(c, x, y, z, c.Top[3])
+	if prev > 0 then
+		return nil -- пустота уже у самого низа: не пол
+	end
+	while y < hi do
+		local ny = math.min(y + ch.Step, hi)
+		local f = Cave.chamberVoid(c, x, ny, z, c.Top[3])
+		if f > 0 then
+			return y + (ny - y) * prev / (prev - f)
+		end
+		y, prev = ny, f
+	end
+	return nil
+end
+
 -- Вода ли в пустой клетке террейна (ниже поверхности): над песком, в пещере и нишах, над стенами камеры и задним бортом.
 function Cave.waterAt(c, x: number, y: number, z: number): boolean
 	if y >= c.WaterTop then

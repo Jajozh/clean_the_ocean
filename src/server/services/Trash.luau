@@ -67,8 +67,81 @@ local function refreshCapacity(player: Player)
 	end
 end
 
+-- Препятствия для мусора: всё в Workspace.Decor и растения в Workspace.Seafloor (атрибут Species). Коробки по осям мира снимаются
+-- с того, что стоит в мире, поэтому модель, поставленная вместо заглушки (в ту же папку, растение — с атрибутом Species), работает
+-- так же. Строка публикуется в ReplicatedStorage.TrashObstacles: по ней клиент раскладывает мусор так же, как сервер.
+local env
+local function publishObstacles()
+	local boxes = {}
+	local function add(inst: Instance)
+		local cf, size
+		if inst:IsA("Model") then
+			cf, size = inst:GetBoundingBox()
+		elseif inst:IsA("BasePart") then
+			cf, size = inst.CFrame, inst.Size
+		else
+			return
+		end
+		local h = size / 2
+		local function along(axis: Vector3): number
+			return math.abs(cf.XVector:Dot(axis)) * h.X + math.abs(cf.YVector:Dot(axis)) * h.Y + math.abs(cf.ZVector:Dot(axis)) * h.Z
+		end
+		local ex, ey, ez = along(Vector3.xAxis), along(Vector3.yAxis), along(Vector3.zAxis)
+		table.insert(boxes, { cf.X - ex, cf.X + ex, cf.Z - ez, cf.Z + ez, cf.Y - ey, cf.Y + ey })
+	end
+	local decor = workspace:FindFirstChild("Decor")
+	if decor then
+		for _, c in decor:GetChildren() do
+			add(c)
+		end
+	end
+	local seafloor = workspace:FindFirstChild("Seafloor")
+	if seafloor then
+		for _, c in seafloor:GetChildren() do
+			if c:GetAttribute("Species") then
+				add(c)
+			end
+		end
+	end
+	local value = ReplicatedStorage:FindFirstChild("TrashObstacles") or Instance.new("StringValue")
+	value.Name = "TrashObstacles"
+	value.Value = Loot.encodeBoxes(boxes)
+	value.Parent = ReplicatedStorage
+	-- пол пещеры: лучи сверху вниз по сетке (из воды пещеры, ниже потолка); область — у зоны пола пещеры (Config/Loot, Place = "caveFloor")
+	local area
+	for _, z in lootCfg.Zones do
+		if z.Place == "caveFloor" then
+			area = z.Area
+		end
+	end
+	local floorStr = ""
+	if area then
+		local step, x0, z0 = 3, area.minX - 3, area.minZ - 3
+		local nx, nz = math.ceil((area.maxX + 3 - x0) / step) + 1, math.ceil((area.maxZ + 3 - z0) / step) + 1
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { workspace.Terrain }
+		params.IgnoreWater = true
+		local vals = table.create(nx * nz, "")
+		for iz = 0, nz - 1 do
+			for ix = 0, nx - 1 do
+				local hit = workspace:Raycast(Vector3.new(x0 + ix * step, -295, z0 + iz * step), Vector3.new(0, -110, 0), params)
+				if hit then
+					vals[iz * nx + ix + 1] = tostring(math.floor((hit.Position.Y + 400) * 10 + 0.5))
+				end
+			end
+		end
+		floorStr = ("%d,%d,%d,%d,%d|"):format(x0, z0, step, nx, nz) .. table.concat(vals, ",")
+	end
+	local floorValue = ReplicatedStorage:FindFirstChild("TrashCaveFloor") or Instance.new("StringValue")
+	floorValue.Name = "TrashCaveFloor"
+	floorValue.Value = floorStr
+	floorValue.Parent = ReplicatedStorage
+	env = require(Shared.TrashWorld)(value.Value, floorValue.Value)
+end
+
 local function onPlayer(player: Player)
-	lists[player] = Loot.generate(lootCfg, swim, Loot.seedFor(player.UserId, 1), ground)
+	lists[player] = Loot.generate(lootCfg, swim, Loot.seedFor(player.UserId, 1), ground, env)
 	states[player] = { bag = 0, levels = { 0, 0, 0 }, collected = {}, capacity = Economy.bagCapacity(econ, 0) }
 	player.CharacterAdded:Connect(function()
 		sendBag(player, nil)
@@ -244,6 +317,7 @@ function M.Init(remotes: Folder)
 end
 
 function M.Start()
+	publishObstacles() -- до первого игрока: декор и растения уже построены (Main)
 	Players.PlayerAdded:Connect(onPlayer)
 	for _, p in Players:GetPlayers() do
 		onPlayer(p)

@@ -29,7 +29,10 @@ local layout = Layout.new(islandCfg)
 local ground = Loot.groundFn(IslandShape.new(islandCfg, layout), islandCfg.Cell, function(x, z)
 	return Cave.sandTop(caveCfg, x, z)
 end)
-local list = Loot.generate(cfg, layout:swim(), Loot.seedFor(player.UserId, 1), ground)
+-- коробки растений и декора публикует сервер (services/Trash): с ними раскладка совпадает с серверной
+local obstacles = ReplicatedStorage:WaitForChild("TrashObstacles") :: StringValue
+local caveFloor = ReplicatedStorage:WaitForChild("TrashCaveFloor") :: StringValue -- пол пещеры, замеренный сервером
+local list = Loot.generate(cfg, layout:swim(), Loot.seedFor(player.UserId, 1), ground, require(Shared.TrashWorld)(obstacles.Value, caveFloor.Value))
 local collected = {} -- подтверждено сервером
 local pending = {} -- предсказано, ждём ответ
 local colors, materials = {}, {}
@@ -143,10 +146,14 @@ local function refresh()
 		return
 	end
 	local near = {} -- near[key] = true: клетки в радиусе
+	-- по высоте тоже радиус: на уровнях 2 и 3 мусор во всей толще воды, а клетки — столбы от поверхности до дна пещеры
+	local function far(item): boolean
+		return math.abs(item.y - pos.Y) > stream.Radius
+	end
 	for _, key in Loot.cellsNear(pos.X, pos.Z, stream.Radius, stream.Cell) do
 		near[key] = true
 		for _, item in index[key] or {} do
-			if not built[item.id] and not queued[item.id] and not hidden(item.id) then
+			if not built[item.id] and not queued[item.id] and not hidden(item.id) and not far(item) then
 				queued[item.id] = true
 				tail += 1
 				queue[tail] = item.id
@@ -156,7 +163,7 @@ local function refresh()
 	table.clear(swaying)
 	for id, part in built do
 		local item = list[id]
-		if hidden(id) or not near[Loot.cellKey(Loot.cellOf(item.x, item.z, stream.Cell))] then
+		if hidden(id) or far(item) or not near[Loot.cellKey(Loot.cellOf(item.x, item.z, stream.Cell))] then
 			part:Destroy()
 			built[id] = nil
 		elseif item.y < cfg.SurfaceY and (Vector3.new(item.x, item.y, item.z) - pos).Magnitude < SWAY_RADIUS then
