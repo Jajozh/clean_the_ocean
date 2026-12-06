@@ -10,6 +10,7 @@ local cfg = require(Shared.Config.Hud)
 local Oxygen = require(Shared.Oxygen)
 local oxygenCfg = require(Shared.Oxygen.Config)
 local HudModel = require(Shared.HudModel)
+local Fmt = require(Shared.Fmt)
 local player = Players.LocalPlayer
 local mps = Layers.metersPerStud
 
@@ -70,6 +71,24 @@ pill(bagPill)
 local _ = text(bagPill, UDim2.fromOffset(40, 40), "🎒", 22)
 local bagText = text(bagPill, UDim2.new(1, -44, 1, 0), "", 20)
 bagText.Position = UDim2.fromOffset(40, 0)
+
+-- Монеты и доход витрин рядом с мешком.
+local coinPill = frame(gui, Vector2.new(0, 1), UDim2.new(0, 160, 1, -20), UDim2.fromOffset(250, 40))
+pill(coinPill)
+local coinIcon = Instance.new("ImageLabel")
+coinIcon.BackgroundTransparency, coinIcon.Image, coinIcon.Size, coinIcon.Position = 1, "rbxassetid://115656995271022", UDim2.fromOffset(30, 30), UDim2.fromOffset(8, 5)
+coinIcon.Parent = coinPill
+local coinText = text(coinPill, UDim2.fromOffset(120, 40), "0", 20, Enum.TextXAlignment.Left)
+coinText.Position, coinText.TextColor3 = UDim2.fromOffset(44, 0), Color3.fromRGB(255, 220, 90)
+local incomeText = text(coinPill, UDim2.fromOffset(80, 40), "", 13, Enum.TextXAlignment.Right)
+incomeText.Position = UDim2.new(1, -92, 0, 0)
+local function refreshCoins()
+	coinText.Text = Fmt.commas(player:GetAttribute("Coins") or 0)
+	incomeText.Text = ("+%s/МИН"):format(Fmt.short(player:GetAttribute("Income") or 0))
+end
+player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
+player:GetAttributeChangedSignal("Income"):Connect(refreshCoins)
+refreshCoins()
 
 -- Градусник справа.
 local GH = 0.6

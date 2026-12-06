@@ -1,4 +1,4 @@
--- HUD: монеты и доход витрин слева сверху, кнопки-иконки окон вверху по центру (рюкзак, индекс, улучшения, магазин).
+-- HUD: топ сервера слева сверху (монеты теперь рядом с мешком, в Hud.client), кнопки-иконки окон вверху по центру (рюкзак, индекс, улучшения, магазин).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,25 +16,8 @@ local BUTTONS = {
 }
 
 function M.new(gui: ScreenGui, windows)
-	local player = Players.LocalPlayer
-	local coins = Kit.tile(gui, Kit.DARK, UDim2.fromOffset(250, 52), UDim2.fromOffset(20, 20))
-	Kit.autoScale(coins, 300, 90)
-	Kit.icon(coins, Kit.COIN, UDim2.fromOffset(40, 40), UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5)).ZIndex = 3
-	local amount = Kit.fitLabel(coins, "0", UDim2.new(1, -60, 0, 30), UDim2.fromOffset(54, 2), 28, Kit.COLORS.yellow)
-	amount.TextXAlignment, amount.ZIndex = Enum.TextXAlignment.Left, 3
-	local income = Kit.fitLabel(coins, "", UDim2.new(1, -60, 0, 16), UDim2.fromOffset(54, 30), 14)
-	income.TextXAlignment, income.ZIndex = Enum.TextXAlignment.Left, 3
-
-	local function refresh()
-		amount.Text = Fmt.commas(player:GetAttribute("Coins") or 0)
-		income.Text = ("+%s/МИН"):format(Fmt.short(player:GetAttribute("Income") or 0))
-	end
-	player:GetAttributeChangedSignal("Coins"):Connect(refresh)
-	player:GetAttributeChangedSignal("Income"):Connect(refresh)
-	refresh()
-
 	-- Топ сервера по монетам (атрибут Coins есть у всех игроков)
-	local board = Kit.tile(gui, Kit.DARK, UDim2.fromOffset(250, 150), UDim2.fromOffset(20, 84))
+	local board = Kit.tile(gui, Kit.DARK, UDim2.fromOffset(250, 150), UDim2.fromOffset(20, 20))
 	Kit.autoScale(board, 300, 250)
 	Kit.fitLabel(board, "Топ сервера", UDim2.new(1, -16, 0, 24), UDim2.fromOffset(8, 4), 20, Kit.COLORS.yellow).ZIndex = 3
 	local rows = {}
