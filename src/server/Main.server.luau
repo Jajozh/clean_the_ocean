@@ -29,6 +29,7 @@ local services = {
 	require(script.Parent.services.Upgrades),
 	require(script.Parent.services.Polish),
 	require(script.Parent.services.Shelf),
+	require(script.Parent.services.Suit), -- гидрокостюм на персонаже по уровню костюма, ласты в воде
 }
 for _, s in services do
 	if s.Init then
