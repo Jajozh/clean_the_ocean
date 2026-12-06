@@ -74,6 +74,9 @@ local function assign(player: Player)
 	local spawn = island() and island().Spawns:FindFirstChild("Spawn" .. i)
 	if spawn then
 		player.RespawnLocation = spawn
+		if player.Character then -- персонаж мог появиться раньше назначения базы (случайный спавн): переносим на свою
+			player.Character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+		end
 	end
 	makeSign(i, player)
 end
