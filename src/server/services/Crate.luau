@@ -22,7 +22,7 @@ local Profile = require(script.Parent.Profile)
 
 local M = {}
 
-local BOX_SIZE = 3 -- под размер машины
+local BOX_SIZE = 2 -- уже ленты стола (около 2,4 студа)
 local STORE = "Crates_v1"
 local SAVE_DELAY = 2 -- секунд: изменения копятся и пишутся одной записью (лимит DataStore)
 local LOAD_WAIT = 30 -- секунд ждать, пока у игрока появится база и машина, чтобы вернуть коробки
