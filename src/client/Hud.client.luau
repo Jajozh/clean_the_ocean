@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SURFACE_Y = require(Shared.Config.Loot).SurfaceY
@@ -11,6 +12,7 @@ local Oxygen = require(Shared.Oxygen)
 local oxygenCfg = require(Shared.Oxygen.Config)
 local HudModel = require(Shared.HudModel)
 local Fmt = require(Shared.Fmt)
+local Kit = require(script.Parent:WaitForChild("ui").Kit)
 local player = Players.LocalPlayer
 local mps = Layers.metersPerStud
 
@@ -90,6 +92,12 @@ player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
 player:GetAttributeChangedSignal("Income"):Connect(refreshCoins)
 refreshCoins()
 
+-- Телефон: на телефоне слева внизу стоит стик, поэтому пилюли уходят наверх (под кнопки Roblox).
+if UserInputService.TouchEnabled then
+	bagPill.AnchorPoint, bagPill.Position = Vector2.new(0, 0), UDim2.fromOffset(12, 56)
+	coinPill.AnchorPoint, coinPill.Position = Vector2.new(0, 0), UDim2.fromOffset(150, 56)
+end
+
 -- Градусник справа.
 local GH = 0.6
 local gauge = frame(gui, Vector2.new(1, 0.5), UDim2.new(1, -50, 0.5, 0), UDim2.new(0, 14, GH, 0), Color3.new(1, 1, 1), 0)
@@ -137,6 +145,11 @@ local function showBanner(str: string)
 		end)
 		tw:Play()
 	end)
+end
+
+-- Весь HUD ужимается под маленький экран (как окна и кнопки сверху).
+for _, o in { ring, bagPill, coinPill, gauge, banner } do
+	Kit.autoScale(o, 1100, 600)
 end
 
 local function layerAt(depth: number)
