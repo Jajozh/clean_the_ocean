@@ -16,6 +16,8 @@ if not workspace:FindFirstChild("Seafloor") then
 end
 -- рельеф и декор в плейсе старее кода (например, у коллеги после пулла) — пересобрать
 require(script.Parent.WorldUpgrade)()
+-- южная граница: скалы-шпили перед бортом ямы и невидимая стена у линии буйков (буйки и сеть рисует клиент, ReefNet)
+require(ReplicatedStorage.Shared.ReefBuilder).build()
 
 -- Bases выдаёт игрокам базы (первым: остальные берут базу по BaseIndex), Profile грузит и сохраняет прогресс игрока (Trash отдаёт ему мешок), Trash создаёт состояние игроков, Oxygen считает кислород и выносит на берег (Trash отнимает за это мусор) и объявляет брошенные в машину мешки, Crate делает из них коробки, Shelf хранит находки и витрины
 local services = {

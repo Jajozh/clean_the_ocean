@@ -146,10 +146,22 @@ local function rimTop(c, x: number, z: number): number
 	return c.Chamber.Rim + rockNoise(c.Chamber.RimNoise, x, 0, z, 47) * 0.4
 end
 
+-- Насколько ниша (Chamber.Trench) в колонке x: 1 посередине, 0 у краёв (плавно за Blend студов).
+local function trenchK(c, x: number): number
+	local t = c.Chamber.Trench
+	if not t then
+		return 0
+	end
+	local k = math.clamp((t.Half + t.Blend - math.abs(x)) / t.Blend, 0, 1)
+	return k * k * (3 - 2 * k)
+end
+
 -- Задний борт ямы полки 2, студы: > 0 скала борта. Неровный склон (3D-шум) лицом на север, сверху до rimTop.
+-- Посередине борт отодвинут на юг на длину ниши.
 local function rimSolid(c, x: number, y: number, z: number, topY: number): number
 	local ch = c.Chamber
-	local face = z - (c.Level1.ZEnd + ch.Face) + rockNoise(ch.RimNoise, x, y, z, 31)
+	local push = if ch.Trench then ch.Trench.Length * trenchK(c, x) else 0
+	local face = z - (c.Level1.ZEnd + ch.Face + push) + rockNoise(ch.RimNoise, x, y, z, 31)
 	return math.min(face, topY - y)
 end
 
@@ -173,9 +185,18 @@ function Cave.column(c, x: number, z: number)
 	local deepTop = c.Top[3] - ch.Deep
 	local sandCol, wallCol, back = ax <= c.X and z < zS, ax <= c.X + c.Wall and z >= zS and z <= zEnd, z > zEnd
 	-- top: верх нашего грунта; voidTop: от него считается толщина потолка пещеры. За ZEnd грунта нет, только борт.
-	local top = if sandCol then Cave.sandTop(c, x, z) elseif wallCol then c.Top[3] elseif back then base else deepTop
+	-- ниша за ZEnd: дно на уровне полки 2 (песок) до ZEnd + Flat, дальше обрыв вниз до основания зоны (к краям ниши обрыв мельче)
+	local tk = if back then trenchK(c, x) else 0
+	local trench = tk > 0
+	local trenchTop = c.Top[3]
+	if trench then
+		local t = ch.Trench
+		local u = math.clamp((z - zEnd - t.Flat) / (ch.Back - t.Flat), 0, 1)
+		trenchTop = c.Top[3] - tk * (c.Top[3] - base) * u * u * (3 - 2 * u)
+	end
+	local top = if sandCol then Cave.sandTop(c, x, z) elseif wallCol then c.Top[3] elseif trench then trenchTop elseif back then base else deepTop
 	local voidTop = if back then deepTop else top
-	local topMat = if sandCol then Cave.patchMaterial(c, x, z) elseif wallCol then "Sand" else "Rock" -- верх полки 2 и стен в песке
+	local topMat = if sandCol then Cave.patchMaterial(c, x, z) elseif wallCol or trench then "Sand" else "Rock" -- верх полки 2 и стен в песке
 	local floorLine, rTop = c.Top[4] + ch.FloorLift, if back then rimTop(c, x, z) else base
 	-- f > 0 вода, иначе скала; материал скалы по тому, что её образует (грунт или борт) и высоте.
 	local function sample(y: number): (number, string)

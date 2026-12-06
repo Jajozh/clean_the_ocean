@@ -78,6 +78,34 @@ local function removeFloating(terrain: Terrain, region: Region3): number
 	return removed
 end
 
+-- Убирает навесы у заднего борта (z >= ZEnd - 8, выше полки 2): клетка грунта остаётся, только если под ней тоже грунт.
+-- Шум борта и сход ниши (Chamber.Trench.Blend) давали тонкие козырьки и «плавники» с водой под ними — со стороны ниши они висят в воздухе.
+-- Ось x — до BackHalf - 4: дальше тонкая корка дна океана, её не трогаем.
+local function removeOverhangs(terrain: Terrain, zFrom: number, zTo: number): number
+	local half = cfg.Chamber.BackHalf - 4
+	local yFrom = cfg.Top[3] - 8 -- внутри плиты полки 2: здесь грунт сплошной (ниже — потолок пещеры, его не трогаем)
+	local region = Region3.new(Vector3.new(-half, yFrom, zFrom), Vector3.new(half, 8, zTo))
+	local ch = terrain:ReadVoxelChannels(region, CELL, CHANNELS)
+	local sm, so, lo = ch.SolidMaterial, ch.SolidOccupancy, ch.LiquidOccupancy
+	local nx, ny, nz = #so, #so[1], #so[1][1]
+	local removed = 0
+	for x = 1, nx do
+		for z = 1, nz do
+			for y = 2, ny do
+				if so[x][y][z] > 0 and so[x][y - 1][z] < SOLID then
+					local cellY = yFrom + (y - 1) * CELL
+					sm[x][y][z], so[x][y][z], lo[x][y][z] = Enum.Material.Air, 0, math.clamp((cfg.WaterTop - cellY) / CELL, 0, 1)
+					removed += 1
+				end
+			end
+		end
+	end
+	if removed > 0 then
+		terrain:WriteVoxelChannels(region, CELL, { SolidMaterial = sm, SolidOccupancy = so, LiquidOccupancy = lo })
+	end
+	return removed
+end
+
 -- fromZ (необязательно): переписать только строки с z >= fromZ (например, одну пещеру), остальной берег не трогать.
 -- Возвращает число клеток и сколько клеток висящих кусков убрано.
 return function(terrain: Terrain, water: boolean?, fromZ: number?): (number, number)
@@ -125,5 +153,9 @@ return function(terrain: Terrain, water: boolean?, fromZ: number?): (number, num
 	end
 	local zFrom = z0 + zFirst * CELL
 	local removed = removeFloating(terrain, Region3.new(Vector3.new(x0, y0, zFrom), Vector3.new(x0 + nx * CELL, y0 + ny * CELL, z0 + nz * CELL)))
+	local zRim = math.max(zFrom, (L.ZEnd - 8) // CELL * CELL)
+	if zRim < z0 + nz * CELL then
+		removed += removeOverhangs(terrain, zRim, z0 + nz * CELL)
+	end
 	return nx * ny * (nz - zFirst), removed
 end
