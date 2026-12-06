@@ -229,13 +229,14 @@ local function fly(part: BasePart)
 	end)
 end
 
+local lastPick = -10
 local function collect(_, state)
 	if state ~= Enum.UserInputState.Begin then
 		return Enum.ContextActionResult.Pass
 	end
 	local pos = rootPos()
-	if not pos or bag >= bagSize then
-		return Enum.ContextActionResult.Sink
+	if not pos or bag >= bagSize or os.clock() - lastPick < (player:GetAttribute("PickTime") or 0) then
+		return Enum.ContextActionResult.Sink -- пауза перчаток: иначе сервер отклонит подбор и деталь вернётся
 	end
 	local near = Loot.nearest(cfg, list, setmetatable({}, { __index = function(_, id) return hidden(id) end }), { x = pos.X, y = pos.Y, z = pos.Z })
 	if near then
@@ -243,6 +244,7 @@ local function collect(_, state)
 			fly(built[near.id])
 		end
 		pending[near.id] = true
+		lastPick = os.clock()
 		act:FireServer("collect", near.id)
 		refresh()
 	end

@@ -57,6 +57,8 @@ local function sendBag(player: Player, collectedId: number?)
 	local st = states[player]
 	player:SetAttribute("BagCount", st.bag) -- реплицируется всем: по ним рисуется мешок в руках
 	player:SetAttribute("BagSize", st.capacity)
+	local profile = Profile.get(player)
+	player:SetAttribute("PickTime", (if profile then Upgrades.stats(econ, profile) else defaults).pickTime) -- клиент не шлёт подбор чаще паузы перчаток
 	bagRemote:FireClient(player, st.bag, st.capacity, collectedId)
 end
 
