@@ -62,7 +62,7 @@ function M.new(gui: ScreenGui, windows)
 	end)
 
 	local row = Instance.new("Frame")
-	row.BackgroundTransparency, row.AnchorPoint, row.Position, row.Size = 1, Vector2.new(0.5, 0), UDim2.new(0.5, 330, 0, 12), UDim2.fromOffset(#BUTTONS * 120, 100)
+	row.BackgroundTransparency, row.AnchorPoint, row.Position, row.Size = 1, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.fromOffset(#BUTTONS * 120, 100)
 	row.Parent = gui
 	Kit.autoScale(row, #BUTTONS * 120, 120)
 	for i, b in BUTTONS do

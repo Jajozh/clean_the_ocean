@@ -50,10 +50,8 @@ local function pill(f)
 	u.Parent = f
 end
 
--- Пилюля глубины сверху по центру.
-local depthPill = frame(gui, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.fromOffset(110, 36))
-pill(depthPill)
-local depthText = text(depthPill, UDim2.fromScale(1, 1), "0 m", 22)
+-- Глубину показывает шкала справа; пилюля сверху убрана (там кнопки), текст остаётся скрытым, чтобы не трогать обновление.
+local depthText = Instance.new("TextLabel")
 
 -- Кольцо O2 слева.
 local ring = frame(gui, Vector2.new(0, 0.5), UDim2.new(0, 20, 0.35, 0), UDim2.fromOffset(72, 72))
