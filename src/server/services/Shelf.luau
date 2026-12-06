@@ -85,7 +85,7 @@ local function view(player: Player, p, k: number)
 	elseif k == p.own + 1 then
 		return { state = "buyable", price = Economy.showcasePrice(econ, k) }
 	end
-	return { state = "locked" }
+	return { state = "locked", price = Economy.showcasePrice(econ, k) }
 end
 
 local function refresh(player: Player, k: number)

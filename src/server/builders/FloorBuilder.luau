@@ -82,7 +82,7 @@ function M.ensure(player: Player, floor: number)
 			ground = slot.Position.Y - slot.Size.Y / 2
 			minX, maxX = math.min(minX, podium.Position.X, button.Position.X), math.max(maxX, podium.Position.X, button.Position.X)
 			minZ, maxZ = math.min(minZ, podium.Position.Z, button.Position.Z), math.max(maxZ, podium.Position.Z, button.Position.Z)
-			local k = (floor - 1) * ShowcaseBuilder.PER_FLOOR + i
+			local k = (floor - 1) * ShowcaseBuilder.PER_FLOOR + ShowcaseBuilder.mirror(i)
 			local p = podium:Clone()
 			p.Name = "Podium" .. k
 			for _, c in p:GetChildren() do

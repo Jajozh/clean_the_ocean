@@ -105,7 +105,7 @@ function M.podium(podium: BasePart, view)
 		text.TextColor3 = Color3.fromRGB(255, 220, 90)
 	else
 		podium.Transparency = 0.8
-		text.Text = "🔒"
+		text.Text = if view.price then "🔒 " .. Fmt.commas(view.price) else "🔒"
 		text.TextColor3 = Color3.new(1, 1, 1)
 	end
 	local prompt = podium:FindFirstChildOfClass("ProximityPrompt")

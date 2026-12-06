@@ -11,6 +11,11 @@ local M = {}
 
 M.PER_FLOOR = 8
 
+-- Слоты острова нумерованы от дальнего края к воде, а игрок идёт от спавна у воды: внутри каждой четвёрки порядок зеркалится (инволюция).
+function M.mirror(i: number): number
+	return (i - 1) // 4 * 4 + 4 - (i - 1) % 4
+end
+
 local function prompt(parent: BasePart, object: string, action: string, key: Enum.KeyCode)
 	local p = parent:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
 	p.ObjectText = object
@@ -45,14 +50,16 @@ end
 function M.build()
 	local tpl = MeshTemplate.load(cfg.Podium.mesh, cfg.Podium.tex, Showcase.podiumSize(cfg))
 	for _, slot in MeshTemplate.slots("Showcase") do
-		local k = tonumber(string.match(slot.Name, "%d+"))
+		local n = tonumber(string.match(slot.Name, "%d+"))
+		local k = n and M.mirror(n)
 		local podium = slot:FindFirstChild("Podium") or (tpl and MeshTemplate.placeOnSlot(slot, tpl, "Podium"))
 		if podium and k then
 			M.decoratePodium(podium, k, baseIndexOf(slot))
 		end
 	end
 	for _, slot in MeshTemplate.slots("ShowcaseButton") do
-		local k = tonumber(string.match(slot.Name, "%d+"))
+		local n = tonumber(string.match(slot.Name, "%d+"))
+		local k = n and M.mirror(n)
 		if k then
 			M.decorateButton(slot, k, baseIndexOf(slot))
 		end
@@ -75,7 +82,7 @@ function M.podium(player: Player, k: number): BasePart?
 	local floor, i = (k - 1) // M.PER_FLOOR + 1, (k - 1) % M.PER_FLOOR + 1
 	if floor == 1 then
 		local b = base(player)
-		local slot = b and b:FindFirstChild("Showcase" .. i)
+		local slot = b and b:FindFirstChild("Showcase" .. M.mirror(i))
 		return slot and slot:FindFirstChild("Podium")
 	end
 	local folder = floorFolder(player, floor)
@@ -86,7 +93,7 @@ function M.button(player: Player, k: number): BasePart?
 	local floor, i = (k - 1) // M.PER_FLOOR + 1, (k - 1) % M.PER_FLOOR + 1
 	if floor == 1 then
 		local b = base(player)
-		return b and b:FindFirstChild("Button" .. i)
+		return b and b:FindFirstChild("Button" .. M.mirror(i))
 	end
 	local folder = floorFolder(player, floor)
 	return folder and folder:FindFirstChild("Button" .. k)
