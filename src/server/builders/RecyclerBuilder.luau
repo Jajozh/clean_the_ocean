@@ -51,6 +51,15 @@ function M.output(machine: BasePart): Vector3
 	return world(machine, Recycler.output(cfg))
 end
 
+-- Верх стола у выхода коробки: луч сверху вниз по мешу корпуса в точке выхода коробки; нет попадания: высота точки Output.
+function M.tableY(machine: BasePart): number
+	local o = M.output(machine)
+	local params = RaycastParams.new()
+	params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { machine }
+	local hit = workspace:Raycast(o + Vector3.new(0, 10, 0), Vector3.new(0, -20, 0), params)
+	return if hit then hit.Position.Y else o.Y
+end
+
 function M.exit(machine: BasePart): Vector3
 	return world(machine, Recycler.exit(cfg))
 end

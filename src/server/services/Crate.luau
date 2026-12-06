@@ -123,14 +123,18 @@ end
 -- Коробка у выхода машины: roll = выкатывается по скамье от выхода, иначе сразу стоит на месте (возвращена после входа). boxes — вещи коробок в стопке.
 local function spawnBox(player: Player, machine: BasePart, boxes: { { any } }, roll: boolean)
 	local rotation = machine.CFrame - machine.Position
-	local target = CFrame.new(RecyclerBuilder.output(machine) + Vector3.new(0, BOX_SIZE / 2, 0)) * rotation
+	local y = RecyclerBuilder.tableY(machine) + BOX_SIZE / 2 -- ровно на столе: центр куба на половину стороны выше его верха
+	local function onTable(p: Vector3): CFrame
+		return CFrame.new(p.X, y, p.Z) * rotation
+	end
+	local target = onTable(RecyclerBuilder.output(machine))
 	local box = Instance.new("Part")
 	box.Name = "Crate"
 	box.Size = Vector3.one * BOX_SIZE
-	box.Color = Color3.fromRGB(176, 124, 68)
-	box.Material = Enum.Material.WoodPlanks
+	box.Color = Color3.fromRGB(150, 150, 150) -- пока серый куб, потом модель коробки
+	box.Material = Enum.Material.SmoothPlastic
 	box.Anchored = true
-	box.CFrame = if roll then CFrame.new(RecyclerBuilder.exit(machine)) * rotation else target
+	box.CFrame = if roll then onTable(RecyclerBuilder.exit(machine)) else target
 	box:SetAttribute("Owner", player.UserId)
 	queues[box] = boxes
 	stacks[player] = box
@@ -150,13 +154,19 @@ local function spawnBox(player: Player, machine: BasePart, boxes: { { any } }, r
 			open(player, box)
 		end
 	end)
+	if roll then -- плавный выезд рисует клиент (CrateRoll) по этим атрибутам, сервер в конце ставит коробку на место
+		box:SetAttribute("RollTo", target)
+		box:SetAttribute("RollAt", workspace:GetServerTimeNow())
+		box:SetAttribute("RollTime", recyclerCfg.Timing.RollTime)
+	end
 	box.Parent = crates
 	if roll then
-		local tween = TweenService:Create(box, TweenInfo.new(recyclerCfg.Timing.RollTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = target })
-		tween.Completed:Connect(function()
-			prompt.Enabled = true
+		task.delay(recyclerCfg.Timing.RollTime, function()
+			if box.Parent then
+				box.CFrame = target
+				prompt.Enabled = true
+			end
 		end)
-		tween:Play()
 	end
 end
 
