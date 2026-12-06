@@ -11,10 +11,6 @@ function Progress.upgradeCost(cfg, id: string, level: number): number?
 	return cfg.Upgrades[id].cost[level]
 end
 
-function Progress.glovesTime(cfg, level: number): number?
-	return cfg.GlovesTime[level + 1]
-end
-
 function Progress.suitCost(cfg, level: number): number?
 	return cfg.Suit.Cost[level]
 end

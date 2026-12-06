@@ -42,7 +42,6 @@ local dropped: Folder
 local lists = {} -- [Player] = список мусора
 local states = {} -- [Player] = { bag штук, levels штук по уровням глубины 1..3, collected, capacity вместимость мешка }
 local lastDrop = {}
-local lastCollect = {} -- [Player] = os.clock() последнего подбора: перчатки задают паузу между подборами
 local defaults = Upgrades.stats(econ, ProfileData.default(econ))
 
 local function sum(levels: { number }): number
@@ -57,8 +56,6 @@ local function sendBag(player: Player, collectedId: number?)
 	local st = states[player]
 	player:SetAttribute("BagCount", st.bag) -- реплицируется всем: по ним рисуется мешок в руках
 	player:SetAttribute("BagSize", st.capacity)
-	local profile = Profile.get(player)
-	player:SetAttribute("PickTime", (if profile then Upgrades.stats(econ, profile) else defaults).pickTime) -- клиент не шлёт подбор чаще паузы перчаток
 	bagRemote:FireClient(player, st.bag, st.capacity, collectedId)
 end
 
@@ -85,7 +82,7 @@ local function take(player: Player, st, list, id: number)
 	sendBag(player, id)
 end
 
--- Подбор по нажатию: между подборами пауза от перчаток (чуть мягче времени, на лаг); перчатки уровней 4 и 8 берут за раз 2 и 3 штуки (ближайшие к игроку).
+-- Подбор по нажатию; перчатки уровней 4 и 8 берут за раз 2 и 3 штуки (ближайшие к игроку).
 local function collect(player: Player, id: number)
 	local list, st = lists[player], states[player]
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -94,14 +91,9 @@ local function collect(player: Player, id: number)
 	end
 	local profile = Profile.get(player)
 	local stats = if profile then Upgrades.stats(econ, profile) else defaults
-	if os.clock() - (lastCollect[player] or -10) < stats.pickTime * 0.8 then
-		sendBag(player, nil)
-		return
-	end
 	local p = root.Position
 	local pos = { x = p.X, y = p.Y, z = p.Z }
 	if Loot.pickup(lootCfg, list, st, id, pos) then
-		lastCollect[player] = os.clock()
 		take(player, st, list, id)
 		for _ = 2, stats.pickCount do
 			local near = Loot.nearest(lootCfg, list, st.collected, pos)
@@ -257,7 +249,7 @@ function M.Start()
 		onPlayer(p)
 	end
 	Players.PlayerRemoving:Connect(function(p)
-		lists[p], states[p], lastDrop[p], lastCollect[p] = nil, nil, nil, nil
+		lists[p], states[p], lastDrop[p] = nil, nil, nil
 	end)
 	-- мешок переживает выход из игры; собранный мусор зоны не хранится: после входа зона снова полная
 	Profile.provide("bagz", function(player)

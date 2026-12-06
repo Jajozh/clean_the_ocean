@@ -59,7 +59,6 @@ function Upgrades.stats(cfg, p)
 		oxygen = Economy.upgradeValue(cfg, "tank", p.up.tank),
 		capacity = Economy.bagCapacity(cfg, p.up.bag),
 		pickCount = Economy.upgradeValue(cfg, "gloves", p.up.gloves),
-		pickTime = Economy.glovesTime(cfg, p.up.gloves),
 		light = Economy.upgradeValue(cfg, "flashlight", p.up.flashlight),
 	}
 end

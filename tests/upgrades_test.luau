@@ -53,10 +53,10 @@ end)
 test("upgrades: stats collect what the game applies (speed, air, bag, gloves, light)", function()
 	local p = Profile.default(econ)
 	local s = Upgrades.stats(econ, p)
-	assert(s.speed == 12 and s.oxygen == 30 and s.capacity == 25 and s.pickCount == 1 and s.pickTime == 1 and s.light == 10)
+	assert(s.speed == 12 and s.oxygen == 30 and s.capacity == 25 and s.pickCount == 1 and s.light == 10)
 	p.up.fins, p.up.tank, p.up.bag, p.up.gloves, p.up.flashlight = 10, 10, 10, 10, 10
 	s = Upgrades.stats(econ, p)
-	assert(s.speed == 32 and s.oxygen == 160 and s.capacity == 150 and s.pickCount == 3 and s.pickTime == 0.3 and s.light == 60)
+	assert(s.speed == 32 and s.oxygen == 160 and s.capacity == 150 and s.pickCount == 3 and s.light == 60)
 end)
 
 test("upgrades: the shop row shows the level, the current and the next value", function()
