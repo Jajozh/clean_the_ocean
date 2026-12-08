@@ -14,6 +14,8 @@ end
 if not workspace:FindFirstChild("Seafloor") then
 	require(ReplicatedStorage.Shared.SeafloorBuilder).build()
 end
+-- камни и ракушки пляжа по местам из Config/BeachProps: модели rock_N и seashell_N из ServerStorage, а пока их нет — заглушки
+require(ReplicatedStorage.Shared.BeachPropsBuilder).build()
 -- рельеф и декор в плейсе старее кода (например, у коллеги после пулла) — пересобрать
 require(script.Parent.WorldUpgrade)()
 
