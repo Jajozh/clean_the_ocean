@@ -24,7 +24,6 @@ local WATER_TOP_Y = -2
 local WALL_TOP_Y = 60
 local WALL_THICKNESS = 4
 local WATER_STRIP = 150 -- ширина полосы заливки воды по Z
-local ROCK_CAP = 1.8 -- толщина зелёной шапки на уступах гор
 local ROCK_SHADES = { Color3.fromRGB(168, 84, 30), Color3.fromRGB(150, 72, 26) }
 local BARRIER_HEIGHT = 80 -- стены по суше: выше самой высокой горы (2 + 9 * 7 = 65)
 
@@ -91,7 +90,27 @@ local VARIANTS = {
 	{ key = "dirt", name = "IslandDirt", base = Enum.Material.Plastic },
 	{ key = "sand", name = "IslandSand", base = Enum.Material.Sand },
 }
+local VOXEL_VARIANT = "IslandVoxel"
 local variantName: { [string]: string } = {}
+
+-- Воксельные кубики гор: MaterialVariant IslandVoxel приходит через Rojo (src/materials/IslandVoxel.model.json):
+-- серая карта цвета (цвет даёт сама деталь) и нормали, один тайл = клетка 4 студа. Код его только находит.
+local function findVoxel()
+	local mv = game:GetService("MaterialService"):FindFirstChild(VOXEL_VARIANT)
+	variantName.voxel = if mv and mv:IsA("MaterialVariant") then VOXEL_VARIANT else nil
+end
+
+-- Во время игры свойства MaterialVariant писать нельзя (нужны права плагина): берём те, что уже лежат в MaterialService.
+local function useExistingMaterials()
+	variantName = {}
+	local ms = game:GetService("MaterialService")
+	for _, v in VARIANTS do
+		if ms:FindFirstChild(v.name) then
+			variantName[v.key] = v.name
+		end
+	end
+	findVoxel()
+end
 
 local function applyMaterials(): boolean
 	variantName = {}
@@ -116,16 +135,8 @@ local function applyMaterials(): boolean
 			variantName[v.key] = v.name
 		end
 	end
+	findVoxel()
 	return next(variantName) ~= nil
-end
-
--- Вариант вешаем только если он создан; без текстур деталь остаётся просто цветной.
-local function skin(part: Part, key: string)
-	local name = variantName[key]
-	if name then
-		part.MaterialVariant = name
-		part.Color = Color3.new(1, 1, 1) -- цвет детали умножается на текстуру и затемняет её
-	end
 end
 
 local function makePart(name: string, size: Vector3, cf: CFrame, color: Color3, parent: Instance): Part
@@ -326,32 +337,234 @@ local function buildSpawns(island: Folder)
 	end
 end
 
-local BODY_BOTTOM = -10 -- низ коричневого тела суши: ниже дна у берега (Config/Ocean.Profile), горы уходят в воду без щели
-
-local function buildLand(island: Folder)
-	local land = folder("Land", island)
-	local cell = Config.Cell
-	local runs = Shape:cliffRuns() -- только горы: ровная суша это песок террейна (OceanBuilder.beach)
-	for _, r in runs do
-		local top, w, z = r.y, (r.cx1 - r.cx0 + 1) * cell, (r.cz + 0.5) * cell
-		local x = (r.cx0 + r.cx1 + 1) / 2 * cell
-		-- Тело: коричневый борт от BODY_BOTTOM до зелёной шапки, горы уходят в воду.
-		local h = top - ROCK_CAP - BODY_BOTTOM
-		local shade = ROCK_SHADES[(math.floor(x / 12) + top // 7) % 2 + 1] -- два оттенка по столбам, чтобы уступы не сливались
-		local body = makePart("Dirt", Vector3.new(w, h, cell), CFrame.new(x, top - ROCK_CAP - h / 2, z), shade, land)
-		body.Material = Enum.Material.SmoothPlastic -- без текстуры: в тени она уходила в лиловый
-		local grass = makePart("Grass", Vector3.new(w, ROCK_CAP, cell), CFrame.new(x, top - ROCK_CAP / 2, z), GRASS_COLOR, land)
-		grass.Material = Enum.Material.Grass
-		skin(grass, "grass")
-		grass.TopSurface = Enum.SurfaceType.Studs
-	end
-	return #runs
-end
-
 local function decor(part: Part)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
+end
+
+-- Горы природной формы (MountainShape): скруглённая форма из ровных столбиков ступеньками, как камень из мелких кубиков.
+-- Пальмы на горах (Workspace.Scenery.Palms) остаются на месте: рельеф под каждой подгоняется к основанию ствола.
+-- Кусты (Scenery.Bushes) переносятся на ближайшие ровные площадки; лишние, которым места нет, убираются.
+local function voxelSkin(part: Part)
+	if variantName.voxel then
+		part.Material = Enum.Material.SmoothPlastic
+		part.MaterialVariant = variantName.voxel
+	end
+end
+
+-- Основания пальм на горах: низ нижнего сегмента ствола каждой пальмы.
+local function palmAnchors(): { { x: number, z: number, y: number } }
+	local out = {}
+	local sc = workspace:FindFirstChild("Scenery")
+	local palms = sc and sc:FindFirstChild("Palms")
+	if palms == nil then
+		return out
+	end
+	for _, f in palms:GetChildren() do
+		local low: BasePart? = nil
+		for _, p in f:GetChildren() do
+			if p:IsA("BasePart") and p.Name == "Trunk" and (low == nil or p.Position.Y < (low :: BasePart).Position.Y) then
+				low = p
+			end
+		end
+		if low then
+			table.insert(out, { x = low.Position.X, z = low.Position.Z, y = low.Position.Y - low.Size.Y / 2 })
+		end
+	end
+	return out
+end
+
+-- Верх горы под точкой по деталям Land (луч сверху вниз): позиция и нормаль, nil мимо горы.
+local function castDown(land: Instance, x: number, z: number): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { land }
+	return workspace:Raycast(Vector3.new(x, 200, z), Vector3.new(0, -260, 0), params)
+end
+
+-- Кусты: пары деталей (большая плоская Bush и кубик рядом). Куст ставим целиком, как он собран, на ровную площадку горы:
+-- все столбики под ним одной высоты, так ни один край не висит и не утоплен. Площадку берём ближайшую к прежнему месту,
+-- травяные лучше каменных; от пальм и других кустов не ближе BUSH_GAP (на первом уступе BUSH_GAP_LOW), чтобы кусты не
+-- сбивались в кучу. Ровных площадок на горе мало: куст, которому места не нашлось, убираем.
+local BUSH_GAP = 3
+local BUSH_GAP_LOW = 10 -- на первом уступе за пляжем ровного места много: там кусты реже, чтобы не было скопления
+local BUSH_LOW_Y = 11 -- верх первого уступа не выше этого
+local BUSH_MARGIN = 0 -- клеток ровного запаса вокруг куста
+local function settleBushes(m: any)
+	local sc = workspace:FindFirstChild("Scenery")
+	local bushes = sc and sc:FindFirstChild("Bushes")
+	if bushes == nil or m.tops == nil or m.kinds == nil then
+		return
+	end
+	local big, small = {}, {}
+	for _, p in bushes:GetChildren() do
+		if p:IsA("BasePart") then
+			table.insert(if p.Size.Y < p.Size.X * 0.85 then big else small, p)
+		end
+	end
+	local groups = {}
+	for _, b in big do
+		groups[b] = { b }
+	end
+	for _, s in small do
+		local best, bd = nil, math.huge
+		for _, b in big do
+			local d = (Vector2.new(b.Position.X, b.Position.Z) - Vector2.new(s.Position.X, s.Position.Z)).Magnitude
+			if d < bd then
+				best, bd = b, d
+			end
+		end
+		if best then
+			table.insert(groups[best], s)
+		else
+			s:Destroy() -- кубик без куста
+		end
+	end
+
+	-- sq[k]: сторона самого большого ровного квадрата (в клетках), у которого клетка k левый нижний угол.
+	local nx, nz, x0, z0, tops, cls = m.nx, m.nz, m.x0, m.z0, m.tops, m.cls
+	local sq = table.create(nx * nz, 0)
+	for j = nz - 1, 0, -1 do
+		for i = nx - 1, 0, -1 do
+			local k = j * nx + i + 1
+			if cls[k] == 1 then
+				local t = tops[k]
+				if i < nx - 1 and j < nz - 1 and cls[k + 1] == 1 and cls[k + nx] == 1 and cls[k + nx + 1] == 1
+					and tops[k + 1] == t and tops[k + nx] == t and tops[k + nx + 1] == t then
+					sq[k] = 1 + math.min(sq[k + 1], sq[k + nx], sq[k + nx + 1])
+				else
+					sq[k] = 1
+				end
+			end
+		end
+	end
+
+	local palms = palmAnchors()
+	local placed = {} -- занятые квадраты { x0, x1, z0, z1 }
+	local function free(ax0: number, ax1: number, az0: number, az1: number, y: number): boolean
+		for _, a in palms do
+			local px, pz = math.clamp(a.x, ax0, ax1), math.clamp(a.z, az0, az1)
+			if (a.x - px) ^ 2 + (a.z - pz) ^ 2 < 2.5 ^ 2 then
+				return false
+			end
+		end
+		local gap = if y <= BUSH_LOW_Y then BUSH_GAP_LOW else BUSH_GAP
+		for _, q in placed do
+			if ax0 < q[2] + gap and ax1 > q[1] - gap and az0 < q[4] + gap and az1 > q[3] - gap then
+				return false
+			end
+		end
+		return true
+	end
+
+	-- Ставит куст parts (пятно считается от центра b) в середину ближайшего ровного квадрата: пятно + BUSH_MARGIN клеток с каждой стороны.
+	local function placeOn(parts: { BasePart }, b: BasePart): boolean
+		local bx, bz = b.Position.X, b.Position.Z
+		local ex0, ex1, ez0, ez1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, p in parts do
+			ex0 = math.min(ex0, p.Position.X - p.Size.X / 2 - bx)
+			ex1 = math.max(ex1, p.Position.X + p.Size.X / 2 - bx)
+			ez0 = math.min(ez0, p.Position.Z - p.Size.Z / 2 - bz)
+			ez1 = math.max(ez1, p.Position.Z + p.Size.Z / 2 - bz)
+		end
+		local need = math.ceil(math.max(ex1 - ex0, ez1 - ez0) - 0.01) + 2 * BUSH_MARGIN
+		local rx, rz = (ex0 + ex1) / 2, (ez0 + ez1) / 2 -- центр пятна относительно b
+		local best, bestScore, bestY = nil, math.huge, 0
+		for k = 1, nx * nz do
+			if sq[k] >= need then
+				local i, j = (k - 1) % nx, (k - 1) // nx
+				local cx, cz = x0 + i + need / 2, z0 + j + need / 2
+				local d = math.sqrt((cx - bx - rx) ^ 2 + (cz - bz - rz) ^ 2)
+				local score = d + (if m.kinds[k] == 1 then 0 else 12)
+				if score < bestScore and free(x0 + i + BUSH_MARGIN, x0 + i + need - BUSH_MARGIN, z0 + j + BUSH_MARGIN, z0 + j + need - BUSH_MARGIN, tops[k]) then
+					best, bestScore, bestY = Vector2.new(cx, cz), score, tops[k]
+				end
+			end
+		end
+		if best == nil then
+			return false
+		end
+		local dx, dz = best.X - (bx + rx), best.Y - (bz + rz)
+		for _, p in parts do
+			local pb = p.Position.Y - p.Size.Y / 2
+			p.CFrame += Vector3.new(dx, bestY - 0.1 - pb, dz)
+		end
+		local h = need / 2 - BUSH_MARGIN -- само пятно, без запаса
+		table.insert(placed, { best.X - h, best.X + h, best.Y - h, best.Y + h })
+		return true
+	end
+
+	-- Крупные кусты первыми: им труднее найти место.
+	local order = {}
+	for b in groups do
+		table.insert(order, b)
+	end
+	table.sort(order, function(a, b)
+		return a.Size.X > b.Size.X
+	end)
+	for _, b in order do
+		if not placeOn(groups[b], b) then
+			for _, p in groups[b] do
+				p:Destroy()
+			end
+		end
+	end
+end
+
+-- Под пальмой не должно быть щели: если верх горы ниже основания ствола, ставим под ствол травяной блок.
+local function fillUnderPalms(land: Instance, f: Folder)
+	for _, a in palmAnchors() do
+		-- центр, края и углы ствола (ствол до 3.6 студа в ширину)
+		local gap = -math.huge
+		for _, o in { { 0, 0 }, { 1.9, 0 }, { -1.9, 0 }, { 0, 1.9 }, { 0, -1.9 }, { 1.9, 1.9 }, { -1.9, 1.9 }, { 1.9, -1.9 }, { -1.9, -1.9 } } do
+			local h = castDown(land, a.x + o[1], a.z + o[2])
+			gap = math.max(gap, if h then a.y - h.Position.Y else 0)
+		end
+		if gap > 0.1 then
+			local h = gap + 1.5
+			-- ровный столбик по сетке: края на целых студах, верх на целом студе не ниже основания ствола
+			local cx, cz, top = math.floor(a.x + 0.5), math.floor(a.z + 0.5), math.ceil(a.y + 0.3)
+			h = math.ceil(h)
+			local p = makePart("PalmBase", Vector3.new(6, h, 6), CFrame.new(cx, top - h / 2, cz), GRASS_COLOR, f)
+			p.CanCollide, p.CanTouch = false, false
+			voxelSkin(p)
+		end
+	end
+end
+
+local function buildLand(island: Folder)
+	local land = folder("Land", island)
+	local m = require(Shared.MountainShape).new(Shape, palmAnchors())
+
+	-- Ровные столбики, все размеры и координаты кратны 0.25 студа: сетка мелких кубиков текстуры идёт по горе без швов.
+	-- Порода полосами по высоте (два оттенка через каждые 7 студов), пологий верх травой.
+	local cols = m:columns()
+	local shell = folder("Shell", land)
+	local chunk = folder("Chunk", nil :: any)
+	for i, c in cols do
+		local h = c.top - c.bottom
+		local color = if c.kind == "grass" then GRASS_COLOR else ROCK_SHADES[(c.top // 7) % 2 + 1]
+		local p = makePart(
+			if c.kind == "grass" then "Grass" else "Rock",
+			Vector3.new(c.x1 - c.x0, h, c.z1 - c.z0),
+			CFrame.new((c.x0 + c.x1) / 2, c.bottom + h / 2, (c.z0 + c.z1) / 2),
+			color,
+			chunk
+		)
+		p.CanTouch = false
+		voxelSkin(p)
+		if i % 1000 == 0 then
+			chunk.Parent = shell -- кусками, чтобы не вешать Studio
+			chunk = folder("Chunk", nil :: any)
+			task.wait()
+		end
+	end
+	chunk.Parent = shell
+
+	fillUnderPalms(land, shell)
+	settleBushes(m)
+	return #cols
 end
 
 local function applyWaterAndLight()
@@ -750,7 +963,11 @@ local function rebuildLand(options: { showBarriers: boolean? }?)
 			old:Destroy()
 		end
 	end
-	applyMaterials()
+	if game:GetService("RunService"):IsRunning() then
+		useExistingMaterials() -- WorldUpgrade при запуске игры
+	else
+		applyMaterials()
+	end
 	local runs = buildLand(island)
 	buildBarrier(island, options ~= nil and options.showBarriers == true)
 	return { landRuns = runs, barriers = #island.Barrier:GetChildren(), parts = countParts(island) }
